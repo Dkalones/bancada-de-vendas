@@ -1,0 +1,57 @@
+{
+  "name": "Table",
+  "type": "object",
+  "properties": {
+    "label": {
+      "type": "string",
+      "description": "Ex.: Mesa 4"
+    },
+    "zone": {
+      "type": "string",
+      "enum": [
+        "Sal\u00e3o",
+        "Varanda",
+        "\u00c1rea externa"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "yellow"
+      ],
+      "default": "Sal\u00e3o"
+    },
+    "seats": {
+      "type": "number",
+      "default": 4
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "label"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
