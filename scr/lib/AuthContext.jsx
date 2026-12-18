@@ -11,7 +11,7 @@ import { endLocalSession, getLocalSession } from "@/lib/localAuth";
 export const authQuery = queryOptions({
   queryKey: ["auth", "me"],
   queryFn: async () => ({ user: getLocalSession(), error: null }),
-  staleTime: Infinity,
+  staleTime: 0,
   retry: false,
 });
 
