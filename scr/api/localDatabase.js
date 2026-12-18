@@ -134,7 +134,6 @@ export const db = {
   integrations: { Core: { UploadFile: uploadFile } },
 };
 
-if (typeof globalThis !== "undefined") globalThis.__B44_DB__ = db;
 
 export const base44 = db;
 export default db;
