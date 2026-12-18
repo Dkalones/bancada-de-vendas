@@ -1,41 +1,38 @@
-const db = globalThis.__B44_DB__ || { auth:{ isAuthenticated: async()=>false, me: async()=>null }, entities:new Proxy({}, { get:()=>({ filter:async()=>[], get:async()=>null, create:async()=>({}), update:async()=>({}), delete:async()=>({}) }) }), integrations:{ Core:{ UploadFile:async()=>({ file_url:'' }) } } };
+# Bancada de Vendas
 
-# Base44 App — TanStack Start
+Aplicação de ponto de venda para restaurantes, bares e lanchonetes, construída com React 19 e TanStack Start.
 
-A full-stack Base44 app: [TanStack Start](https://tanstack.com/start) (React 19, plain JavaScript) with file-based routes, server functions and server routes, server-rendered and hosted by db.
-
-## What is in the starter
-
-| Route | File |
-| --- | --- |
-| `/` | `src/routes/index.jsx` — a placeholder home page, replaced by the app's own |
-
-## Run locally
+## Executar localmente
 
 ```bash
-npm ci
-base44 login   # one-time per machine
-base44 link    # one-time per clone
-base44 dev     # local backend + app together
+npm install
+npm run dev
 ```
 
-## Build and publish
+## Build
 
 ```bash
-npm run build         # -> dist/client (assets) + dist/server (the Worker)
-base44 deploy         # or publish from the Base44 builder
+npm run build
+npm run preview
 ```
 
-There is no `index.html`: the HTML document is rendered on the server from `src/routes/__root.jsx`. The build runs through the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/), so dev and build both execute server code in `workerd`.
+## Dados e autenticação
 
-## How the pieces fit
+O aplicativo não depende mais do Base44. O módulo `scr/api/localDatabase.js` substitui a camada de entidades por operações de cadastro, consulta, edição, exclusão e contagem. Os registros ficam no armazenamento local do navegador (`localStorage`) e permanecem disponíveis no mesmo navegador e dispositivo.
 
-- **Pages** are files in `src/routes/`. A route's `loader` runs on the server for a document request and in the browser for a client navigation; `Route.useLoaderData()` gives the component the resolved data.
-- **Server functions** (in `src/lib/server-fns.js`, created with the first one) are RPCs created with `createServerFn`. `src/start.js` runs every one of them through `authMiddleware`, which sends the visitor's token along, so `context.getBase44()` returns a client acting as that visitor and entity access rules apply. `context.getBase44().asServiceRole` bypasses them, so use it only after authenticating the caller (`.middleware([requireUser])`) and checking they may access the records involved: server functions and server routes are public endpoints anyone can call with any input. See **Server Security** in `AGENTS.md`. Call it only in handlers that need Base44: it reads the platform headers, and a handler that never calls it works without them.
-- **Secrets** are read in server code with `import { secrets } from "base44:runtime"` → `secrets.get("NAME")`, inside a handler. Never `process.env`.
-- **Server routes** (`src/routes/api/*.js`) are raw HTTP endpoints for URLs something other than the app's own code requests (webhooks, downloads, feeds); the app's pages call server functions. Routes for callers without a Base44 login go under `src/routes/api/public-routes/`, the only prefix a Private app leaves open; one whose caller can prove itself (webhook, signed link) checks it with `verifyCaller` from `src/lib/auth-middleware.js`. `src/start.js` runs every request through `base44RequestMiddleware`, so their `server.handlers` receive the same `context.getBase44()` (`({ request, params, context }) => …`).
-- **Server-only code** lives in `*.server.js` files (TanStack refuses to bundle them for the browser).
-- **Auth** is resolved client-side after hydration (`useAuth()`); the server is anonymous on a document request, so give per-user pages `ssr: false`.
-- **Sign-in and gated pages** are not wired in the starter: `src/components/auth/` holds the pages (login, register, password reset, MCP consent) and a login gate for `src/routes/_authed/`, to add when the app needs them. See **Adding Authentication** in `AGENTS.md`.
-- **AI**: TanStack AI is installed and runs on the Base44 AI gateway, with no API key and usage billed to the app's AI credits. `gatewayModel(context.getBase44())` in `src/lib/ai.server.js` builds the adapter; `AGENTS.md` has a streaming chat example (a server function plus `useChat`).
-- **Caching**: the platform caches only what a route opts into via `headers()` (`Cache-Control: public, s-maxage=…`). Everything else is served fresh.
+A autenticação atual também é local e usa a sessão do navegador. Ela é adequada para uma instalação simples em um único dispositivo, mas não equivale a autenticação segura no servidor.
+
+## Limitações importantes do modo local
+
+- Os dados não são sincronizados entre computadores, celulares ou navegadores.
+- Limpar os dados do navegador pode apagar os registros; faça cópias de segurança regularmente.
+- Para uso simultâneo por vários funcionários ou acesso remoto, conecte um banco de dados hospedado e autenticação no servidor (por exemplo, PostgreSQL com Supabase ou Cloudflare D1 com uma API protegida).
+- Uploads são armazenados como Data URLs no navegador e estão sujeitos aos limites de armazenamento do navegador.
+
+## Estrutura
+
+- `scr/routes/`: páginas e rotas.
+- `scr/components/`: componentes da interface.
+- `scr/api/localDatabase.js`: camada de persistência local que substitui as entidades do Base44.
+- `scr/lib/localAuth.js`: sessão e autenticação local.
+- `vite.config.js`: configuração Vite, TanStack Start e Cloudflare.
