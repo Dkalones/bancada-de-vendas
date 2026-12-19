@@ -7,9 +7,11 @@ const MUTED = [107, 127, 141];
 const LINE = [228, 234, 237];
 const SOFT = [244, 247, 249];
 const AMBER = [185, 119, 14];
+const TEAL = [24, 188, 156];
 
 export function buildReportPdf({ subtitle, summary, payments, categories, top, series, hours = [], highlights = [] }) {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
+  doc.setProperties({ title: "Relatório de vendas", subject: subtitle, creator: "Bancada de Vendas", author: "Bancada de Vendas" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const M = 40;
@@ -25,19 +27,25 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
 
   // Cabeçalho
   doc.setFillColor(...NAVY);
-  doc.rect(0, 0, W, 104, "F");
+  doc.rect(0, 0, W, 116, "F");
+  doc.setFillColor(...TEAL);
+  doc.rect(0, 0, 7, 116, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.text("Relatório de vendas", M, 48);
+  doc.setFontSize(7.5);
+  doc.setTextColor(176, 200, 210);
+  doc.text("BANCADA DE VENDAS  /  GESTÃO", M, 27);
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(23);
+  doc.text("Relatório de vendas", M, 58);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(176, 200, 210);
-  doc.text(subtitle, M, 66);
+  doc.text(String(subtitle || "Período selecionado"), M, 78);
   doc.setFontSize(8);
-  doc.text("Balcão · ponto de venda", M, 84);
+  doc.text("DESEMPENHO OPERACIONAL E FINANCEIRO", M, 98);
 
-  y = 140;
+  y = 146;
 
   // Indicadores
   const gap = 10;
@@ -51,16 +59,18 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
   kpis.forEach(([label, value], index) => {
     const x = M + index * (bw + gap);
     doc.setFillColor(...SOFT);
-    doc.roundedRect(x, y, bw, 54, 6, 6, "F");
+    doc.roundedRect(x, y, bw, 60, 7, 7, "F");
+    doc.setFillColor(...(index === 2 ? TEAL : LINE));
+    doc.roundedRect(x, y, bw, 3, 1.5, 1.5, "F");
     doc.setTextColor(...MUTED);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
     doc.text(String(label).toUpperCase(), x + 10, y + 19);
     doc.setTextColor(...NAVY);
     doc.setFontSize(12);
-    doc.text(value, x + 10, y + 39);
+    doc.text(value, x + 10, y + 43);
   });
-  y += 68;
+  y += 75;
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
@@ -172,7 +182,7 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
     y = guard(rows.length * 22 + 12);
     const max = Math.max(1, ...rows.map((item) => Number(item[valueKey]) || 0));
     rows.forEach((item) => {
-      const label = String(item[labelKey] || "Outros");
+      const label = String(labelKey === "key" ? (PAYMENT_LABELS[item.key] || "Outro") : (item[labelKey] || "Outros"));
       const value = Number(item[valueKey]) || 0;
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
@@ -245,7 +255,14 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
-    doc.text(`Página ${page} de ${pages}`, W - M, H - 28, { align: "right" });
+    doc.setDrawColor(...LINE);
+    doc.line(M, H - 42, W - M, H - 42);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(...MUTED);
+    doc.text("BANCADA DE VENDAS  ·  RELATÓRIO GERENCIAL", M, H - 27);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Página ${page} de ${pages}`, W - M, H - 27, { align: "right" });
   }
 
   doc.save(`relatorio-${new Date().toISOString().slice(0, 10)}.pdf`);
