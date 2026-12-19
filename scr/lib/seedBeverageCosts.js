@@ -82,8 +82,7 @@ export async function seedBeverageCosts() {
 
   // Polpas são insumos comprados por pacote/sachê; ficam inativas no PDV.
   for (const pulp of PULPS) {
-    const acceptedNames = [pulp.name, pulp.name.replace(" (pacote)", ""), pulp.name.replace("Polpa de ", "")]
-      .map(normalize);
+    const acceptedNames = [pulp.name, pulp.name.replace(" (pacote)", "")].map(normalize);
     const matches = products.filter((product) => acceptedNames.includes(normalize(product.name)));
 
     if (matches.length) {
