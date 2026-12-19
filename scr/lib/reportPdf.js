@@ -53,7 +53,7 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
   const kpis = [
     ["Faturamento", brl(summary.revenue)],
     ["Custo dos itens", brl(summary.cost)],
-    ["Lucro", brl(summary.profit)],
+    [summary.missingCost ? "Lucro estimado" : "Lucro", brl(summary.profit)],
     ["Margem", pct(summary.margin)],
   ];
   kpis.forEach(([label, value], index) => {
@@ -83,9 +83,18 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
   y += 13;
 
   if (summary.missingCost) {
+    y = guard(42);
+    doc.setFillColor(255, 248, 230);
+    doc.setDrawColor(236, 194, 105);
+    doc.roundedRect(M, y - 9, W - M * 2, 34, 6, 6, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
     doc.setTextColor(...AMBER);
-    doc.text("Atenção: itens vendidos sem custo cadastrado entram como custo zero.", M, y);
-    y += 13;
+    doc.text("ATENÇÃO · LUCRO ESTIMADO", M + 11, y + 3);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.text("Há itens sem custo cadastrado. Eles entram como custo zero e podem elevar artificialmente o lucro.", M + 11, y + 15);
+    y += 34;
   }
 
   const heading = (text) => {
@@ -127,7 +136,7 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
   const drawDailyChart = () => {
     const source = (series || []).filter((item) => item.revenue > 0 || item.profit !== 0);
     if (!source.length) return;
-    heading("Gráfico · faturamento e lucro por dia");
+    heading("Evolução diária · faturamento e lucro");
     const bucketCount = Math.min(14, source.length);
     const buckets = Array.from({ length: bucketCount }, (_, index) => {
       const start = Math.floor(index * source.length / bucketCount);
@@ -139,68 +148,92 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
         profit: group.reduce((sum, item) => sum + item.profit, 0),
       };
     });
-    const chartHeight = 112;
-    y = guard(chartHeight + 24);
-    const chartX = M + 18;
-    const chartW = W - M * 2 - 28;
-    const baseY = y + chartHeight - 18;
-    const max = Math.max(1, ...buckets.map((item) => Math.max(item.revenue, item.profit)));
+    const chartHeight = 142;
+    y = guard(chartHeight + 20);
+    const chartX = M + 34;
+    const chartW = W - M * 2 - 42;
+    const plotTop = y + 13;
+    const baseY = y + 112;
+    const plotH = baseY - plotTop;
+    const max = Math.max(1, ...buckets.map((item) => Math.max(item.revenue, item.profit, 0)));
     const slot = chartW / buckets.length;
-    const barW = Math.max(3, Math.min(12, slot * 0.28));
-    doc.setDrawColor(...LINE);
-    doc.line(chartX, baseY, chartX + chartW, baseY);
+    const barW = Math.max(3, Math.min(13, slot * 0.27));
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.5);
+    for (let tick = 0; tick <= 4; tick += 1) {
+      const value = max * tick / 4;
+      const lineY = baseY - plotH * tick / 4;
+      doc.setDrawColor(...LINE);
+      doc.line(chartX, lineY, chartX + chartW, lineY);
+      doc.setTextColor(...MUTED);
+      doc.text(brl(value), chartX - 7, lineY + 2, { align: "right" });
+    }
+
     buckets.forEach((item, index) => {
       const center = chartX + slot * (index + 0.5);
-      const revenueH = item.revenue / max * 76;
-      const profitH = Math.max(0, item.profit) / max * 76;
-      doc.setFillColor(24, 188, 156);
-      doc.rect(center - barW - 1, baseY - revenueH, barW, revenueH, "F");
+      const revenueH = item.revenue / max * plotH;
+      const profitH = Math.max(0, item.profit) / max * plotH;
+      doc.setFillColor(...TEAL);
+      doc.roundedRect(center - barW - 1, baseY - revenueH, barW, Math.max(1, revenueH), 1.5, 1.5, "F");
       doc.setFillColor(...NAVY);
-      doc.rect(center + 1, baseY - profitH, barW, profitH, "F");
+      doc.roundedRect(center + 1, baseY - profitH, barW, Math.max(1, profitH), 1.5, 1.5, "F");
       if (buckets.length <= 7 || index % 2 === 0) {
-        doc.setFont("helvetica", "normal");
         doc.setFontSize(6);
         doc.setTextColor(...MUTED);
-        doc.text(item.label, center, baseY + 10, { align: "center" });
+        doc.text(item.label, center, baseY + 11, { align: "center" });
       }
     });
-    doc.setFillColor(24, 188, 156);
-    doc.rect(chartX, y + 2, 7, 7, "F");
+
+    const legendY = y + 132;
+    doc.setFillColor(...TEAL);
+    doc.circle(chartX + 3, legendY - 2, 3, "F");
     doc.setFontSize(7);
     doc.setTextColor(...MUTED);
-    doc.text("Faturamento", chartX + 11, y + 8);
+    doc.text("Faturamento", chartX + 11, legendY);
     doc.setFillColor(...NAVY);
-    doc.rect(chartX + 83, y + 2, 7, 7, "F");
-    doc.text("Lucro", chartX + 94, y + 8);
-    y = baseY + 24;
+    doc.circle(chartX + 88, legendY - 2, 3, "F");
+    doc.text(summary.missingCost ? "Lucro estimado" : "Lucro", chartX + 96, legendY);
+    y = legendY + 13;
   };
 
   const drawDistributionChart = (title, entries, labelKey, valueKey) => {
     const rows = (entries || []).filter((item) => Number(item[valueKey]) > 0).slice(0, 7);
     if (!rows.length) return;
-    heading("Gráfico · " + title);
-    y = guard(rows.length * 22 + 12);
+    heading(title);
+    y = guard(rows.length * 25 + 12);
     const max = Math.max(1, ...rows.map((item) => Number(item[valueKey]) || 0));
     rows.forEach((item) => {
-      const label = String(labelKey === "key" ? (PAYMENT_LABELS[item.key] || "Outro") : (item[labelKey] || "Outros"));
+      const rawLabel = labelKey === "key"
+        ? (PAYMENT_LABELS[item.key] || "Outro")
+        : (item[labelKey] || "Outros");
+      const label = String(rawLabel);
       const value = Number(item[valueKey]) || 0;
-      doc.setFont("helvetica", "normal");
+      const share = labelKey === "key"
+        ? Number(item.share) || 0
+        : (summary.revenue ? value / summary.revenue * 100 : 0);
+      doc.setFont("helvetica", "bold");
       doc.setFontSize(8);
       doc.setTextColor(...NAVY);
       doc.text(label.slice(0, 34), M, y);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...MUTED);
+      doc.text(pct(share), W - M - 58, y, { align: "right" });
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(...NAVY);
       doc.text(brl(value), W - M, y, { align: "right" });
       y += 5;
       doc.setFillColor(...SOFT);
-      doc.roundedRect(M, y, W - M * 2, 6, 3, 3, "F");
-      doc.setFillColor(24, 188, 156);
-      doc.roundedRect(M, y, (W - M * 2) * value / max, 6, 3, 3, "F");
-      y += 16;
+      doc.roundedRect(M, y, W - M * 2, 7, 3.5, 3.5, "F");
+      doc.setFillColor(...TEAL);
+      doc.roundedRect(M, y, Math.max(2, (W - M * 2) * value / max), 7, 3.5, 3.5, "F");
+      y += 18;
     });
   };
 
   drawDailyChart();
-  drawDistributionChart("formas de pagamento", payments, "key", "value");
-  drawDistributionChart("faturamento por categoria", categories, "label", "revenue");
+  drawDistributionChart("Composição · formas de pagamento", payments, "key", "value");
+  drawDistributionChart("Composição · faturamento por categoria", categories, "label", "revenue");
 
   if (highlights.length) {
     heading("Situação atual");
