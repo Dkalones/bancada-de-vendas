@@ -1,4 +1,6 @@
-import { round2 } from "@/lib/format";
+import { brl, pct, round2 } from "@/lib/format";
+
+export const PAYMENT_LABELS = { dinheiro: "Dinheiro", credito: "Crédito", debito: "Débito", pix: "Pix", outro: "Outro" };
 
 const TZ = "America/Fortaleza";
 
@@ -87,12 +89,13 @@ export function byPayment(orders, revenue) {
   const map = new Map();
   orders.forEach((order) => {
     const key = order.payment_method || "outro";
-    map.set(key, (map.get(key) || 0) + orderRevenue(order));
+    const current = map.get(key) || { value: 0, count: 0 };
+    map.set(key, { value: current.value + orderRevenue(order), count: current.count + 1 });
   });
-  return Array.from(map, ([key, value]) => ({
-    key,
-    value: round2(value),
-    share: revenue ? (value / revenue) * 100 : 0,
+  const total = revenue ?? orders.reduce((sum, order) => sum + orderRevenue(order), 0);
+  return Array.from(map, ([key, data]) => ({
+    key, value: round2(data.value), count: data.count,
+    share: total ? (data.value / total) * 100 : 0,
   })).sort((a, b) => b.value - a.value);
 }
 
@@ -134,4 +137,65 @@ export function byCategory(orders) {
   return Array.from(map, ([label, data]) => ({ label, ...data, revenue: round2(data.revenue) })).sort(
     (a, b) => b.revenue - a.revenue,
   );
+}
+
+export function byHour(orders) {
+  const map = new Map(Array.from({ length: 24 }, (_, hour) => [hour, { revenue: 0, profit: 0, orders: 0 }]));
+  orders.forEach((order) => {
+    if (!order.closed_at) return;
+    const hour = Number(new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit", hour12: false, hourCycle: "h23", timeZone: TZ,
+    }).format(new Date(order.closed_at)));
+    const row = map.get(hour);
+    if (!row) return;
+    row.revenue += orderRevenue(order);
+    row.profit += orderRevenue(order) - orderCost(order);
+    row.orders += 1;
+  });
+  return Array.from(map, ([hour, values]) => ({
+    hour: String(hour).padStart(2, "0") + "h", hourValue: hour,
+    revenue: round2(values.revenue), profit: round2(values.profit), orders: values.orders,
+  }));
+}
+
+export function dishShare(orders, limit = 6) {
+  const map = new Map();
+  orders.forEach((order) => (order.items || []).forEach((item) => {
+    const qty = Number(item.qty) || 0;
+    const current = map.get(item.name) || { qty: 0, revenue: 0, profit: 0 };
+    map.set(item.name, {
+      qty: current.qty + qty,
+      revenue: current.revenue + qty * (Number(item.price) || 0),
+      profit: current.profit + qty * ((Number(item.price) || 0) - (Number(item.cost) || 0)),
+    });
+  }));
+  const all = Array.from(map, ([name, data]) => ({
+    name, qty: data.qty, revenue: round2(data.revenue), profit: round2(data.profit),
+  })).sort((a, b) => b.qty - a.qty);
+  const total = all.reduce((sum, item) => sum + item.qty, 0);
+  const head = all.slice(0, limit).map((item) => ({ ...item, share: total ? item.qty / total * 100 : 0 }));
+  const rest = all.slice(limit);
+  if (rest.length) {
+    const qty = rest.reduce((sum, item) => sum + item.qty, 0);
+    head.push({
+      name: "Outros", qty,
+      revenue: round2(rest.reduce((sum, item) => sum + item.revenue, 0)),
+      profit: round2(rest.reduce((sum, item) => sum + item.profit, 0)),
+      share: total ? qty / total * 100 : 0, others: true,
+    });
+  }
+  return head;
+}
+
+export function periodHighlights({ series = [], hours = [], dishes = [], payments = [] }) {
+  const bestDay = [...series].sort((a, b) => b.revenue - a.revenue)[0];
+  const peak = [...hours].sort((a, b) => b.orders - a.orders)[0];
+  const champion = dishes.find((item) => !item.others);
+  const payment = payments[0];
+  return [
+    { label: "Melhor dia", value: bestDay && bestDay.revenue > 0 ? bestDay.day : "—", hint: bestDay && bestDay.revenue > 0 ? brl(bestDay.revenue) : "sem vendas" },
+    { label: "Horário de pico", value: peak && peak.orders > 0 ? peak.hour : "—", hint: peak && peak.orders > 0 ? peak.orders + " comandas" : "sem vendas" },
+    { label: "Prato campeão", value: champion ? champion.name : "—", hint: champion ? champion.qty + " un · lucro " + brl(champion.profit) : "sem vendas" },
+    { label: "Pagamento líder", value: payment ? PAYMENT_LABELS[payment.key] || "Outro" : "—", hint: payment ? pct(payment.share) + " · " + brl(payment.value) : "sem vendas" },
+  ];
 }
