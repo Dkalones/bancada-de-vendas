@@ -415,7 +415,7 @@ function PdvPage() {
           <DialogHeader>
             <DialogTitle>Escolher sabor do suco</DialogTitle>
             <DialogDescription>
-              O custo é calculado automaticamente pela quantidade de sachês usada.
+              Manga, acerola, graviola e cajá têm custo cadastrado. Os demais sabores precisam de custo informado.
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-2">
