@@ -52,8 +52,8 @@ function RelatoriosPage() {
     <div className="rise">
       <PageHeader eyebrow="Gestão" title="Relatórios" description="Faturamento, custo, lucro e o que mais deixa margem."
         actions={<div className="flex items-center gap-2">
-          <button type="button" onClick={exportPdf} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[13px] font-semibold text-foreground transition hover:border-foreground/20">
-            <Download className="h-4 w-4" /> PDF
+          <button type="button" onClick={exportPdf} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-foreground px-4 text-[13px] font-semibold text-background shadow-sm transition hover:opacity-90">
+            <Download className="h-4 w-4" /> Exportar PDF
           </button>
           <div className="flex rounded-xl bg-secondary p-1">{RANGES.map((item) => <button key={item.id} type="button" onClick={() => setRange(item.id)}
             className={"rounded-lg px-3 py-1.5 text-[12px] font-semibold transition " + (range === item.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{item.label}</button>)}</div>
