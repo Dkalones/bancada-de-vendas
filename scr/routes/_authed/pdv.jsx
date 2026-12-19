@@ -16,6 +16,8 @@ import CartPanel from "@/components/pdv/CartPanel";
 import CheckoutDialog from "@/components/pdv/CheckoutDialog";
 import ReceiptDialog from "@/components/pdv/ReceiptDialog";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -61,6 +63,8 @@ function PdvPage() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [juiceProduct, setJuiceProduct] = useState(null);
+  const [juiceFlavor, setJuiceFlavor] = useState("Manga");
   const appliedMesa = useRef(null);
 
   const table = tables.find((item) => item.id === tableId);
@@ -116,8 +120,27 @@ function PdvPage() {
   }
 
   function addItem(product) {
+    if (product.name === "Suco natural (copo)" || product.name === "Suco natural (jarra 750 ml)") {
+      setJuiceProduct(product);
+      setJuiceFlavor("Manga");
+      return;
+    }
+    addConfiguredItem(product);
+  }
+
+  function addConfiguredItem(product, flavor = null) {
+    const isJuice = !!flavor;
+    const pulpCost = isJuice
+      ? ({ Manga: 7, Acerola: 7, Graviola: 7.5, "Cajá": 7 }[flavor] || 0)
+      : Number(product.cost) || 0;
+    const jar = product.name.includes("jarra");
+    const unitCost = isJuice ? pulpCost * (jar ? 2 : 1) : pulpCost;
+    const itemName = isJuice ? `${product.name} — ${flavor}` : product.name;
+    const variantKey = isJuice ? flavor : "";
     setItems((prev) => {
-      const index = prev.findIndex((item) => item.product_id === product.id);
+      const index = prev.findIndex((item) =>
+        item.product_id === product.id && (item.juice_flavor || "") === variantKey
+      );
       if (index >= 0) {
         const next = [...prev];
         next[index] = { ...next[index], qty: next[index].qty + 1 };
@@ -127,10 +150,11 @@ function PdvPage() {
         ...prev,
         {
           product_id: product.id,
-          name: product.name,
+          name: itemName,
           category: product.category,
           price: product.price,
-          cost: Number(product.cost) || 0,
+          cost: unitCost,
+          juice_flavor: variantKey || undefined,
           qty: 1,
           notes: "",
         },
@@ -385,6 +409,48 @@ function PdvPage() {
           busy={busy}
         />
       </div>
+
+      <Dialog open={!!juiceProduct} onOpenChange={(open) => !open && setJuiceProduct(null)}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Escolher sabor do suco</DialogTitle>
+            <DialogDescription>
+              O custo é calculado automaticamente pela quantidade de sachês usada.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2">
+            {["Manga", "Acerola", "Graviola", "Cajá"].map((flavor) => (
+              <button
+                key={flavor}
+                type="button"
+                onClick={() => setJuiceFlavor(flavor)}
+                className={`rounded-xl border px-3 py-3 text-sm font-semibold transition ${juiceFlavor === flavor ? "border-accent bg-accent/10 text-accent" : "border-border bg-card"}`}
+              >
+                {flavor}
+              </button>
+            ))}
+          </div>
+          {juiceProduct && (
+            <div className="rounded-xl bg-secondary p-3 text-sm">
+              <p className="font-semibold">{juiceProduct.name}</p>
+              <p className="mt-1 text-muted-foreground">
+                Custo estimado: R$ {(({ Manga: 7, Acerola: 7, Graviola: 7.5, "Cajá": 7 }[juiceFlavor] || 0) * (juiceProduct.name.includes("jarra") ? 2 : 1)).toFixed(2).replace(".", ",")}
+                {juiceProduct.name.includes("jarra") ? " · 2 sachês" : " · 1 sachê"}
+              </p>
+            </div>
+          )}
+          <Button
+            type="button"
+            onClick={() => {
+              if (juiceProduct) addConfiguredItem(juiceProduct, juiceFlavor);
+              setJuiceProduct(null);
+            }}
+            className="h-11 rounded-xl"
+          >
+            Adicionar à comanda
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       <CheckoutDialog
         open={checkoutOpen}
