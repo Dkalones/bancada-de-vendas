@@ -419,7 +419,7 @@ function PdvPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-2">
-            {["Manga", "Acerola", "Graviola", "Cajá"].map((flavor) => (
+            {["Goiaba", "Cajá", "Graviola", "Abacaxi com hortelã", "Manga", "Maracujá", "Acerola", "Limão"].map((flavor) => (
               <button
                 key={flavor}
                 type="button"
@@ -434,8 +434,9 @@ function PdvPage() {
             <div className="rounded-xl bg-secondary p-3 text-sm">
               <p className="font-semibold">{juiceProduct.name}</p>
               <p className="mt-1 text-muted-foreground">
-                Custo estimado: R$ {(({ Manga: 7, Acerola: 7, Graviola: 7.5, "Cajá": 7 }[juiceFlavor] || 0) * (juiceProduct.name.includes("jarra") ? 2 : 1)).toFixed(2).replace(".", ",")}
-                {juiceProduct.name.includes("jarra") ? " · 2 sachês" : " · 1 sachê"}
+                {({ Manga: 7, Acerola: 7, Graviola: 7.5, "Cajá": 7 }[juiceFlavor] != null)
+                  ? "Custo estimado: R$ " + ((({ Manga: 7, Acerola: 7, Graviola: 7.5, "Cajá": 7 }[juiceFlavor] || 0) * (juiceProduct.name.includes("jarra") ? 2 : 1)).toFixed(2).replace(".", ",")) + (juiceProduct.name.includes("jarra") ? " · 2 sachês" : " · 1 sachê")
+                  : "Custo ainda não cadastrado para este sabor."}
               </p>
             </div>
           )}
