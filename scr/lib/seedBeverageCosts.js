@@ -16,6 +16,17 @@ const BEVERAGES = [
   { name: "Guaraná Antarctica lata", cost: 3, aliases: ["guaraná lata", "guarana normal", "guaraná normal"] },
   { name: "Fanta Uva lata", cost: 3.2, aliases: ["fanta uva"] },
   { name: "Fanta Laranja lata", cost: 3.2, aliases: ["fanta laranja"] },
+  { name: "Red Bull", cost: 8.25, aliases: ["redbull", "red bull lata"] },
+  { name: "Corona Zero", cost: 7.5, aliases: ["corona zero"] },
+  { name: "Corona", cost: 7.5, aliases: ["cerveja corona"] },
+  { name: "Budweiser", cost: 5.5, aliases: ["budueiser", "bud"] },
+];
+
+const PULPS = [
+  { name: "Polpa de manga (pacote)", cost: 7 },
+  { name: "Polpa de acerola (pacote)", cost: 7 },
+  { name: "Polpa de graviola (pacote)", cost: 7.5 },
+  { name: "Polpa de cajá (pacote)", cost: 7 },
 ];
 
 function normalize(value) {
@@ -69,5 +80,42 @@ export async function seedBeverageCosts() {
     created += 1;
   }
 
-  return { updated, created, total: BEVERAGES.length };
+  // Polpas são insumos comprados por pacote/sachê; ficam inativas no PDV.
+  for (const pulp of PULPS) {
+    const acceptedNames = [pulp.name, pulp.name.replace(" (pacote)", ""), pulp.name.replace("Polpa de ", "")]
+      .map(normalize);
+    const matches = products.filter((product) => acceptedNames.includes(normalize(product.name)));
+
+    if (matches.length) {
+      for (const product of matches) {
+        if (Number(product.cost) !== pulp.cost) {
+          await db.entities.Product.update(product.id, {
+            cost: pulp.cost,
+            description: "Custo por pacote/sachê. Rendimento: 1 sachê por copo ou 2 sachês por jarra de 750 ml.",
+          });
+          updated += 1;
+        }
+      }
+      continue;
+    }
+
+    if (known.has(normalize(pulp.name))) continue;
+    await db.entities.Product.create({
+      name: pulp.name,
+      category: "Bebidas",
+      price: 0,
+      cost: pulp.cost,
+      sku: "",
+      description: "Insumo: custo por pacote/sachê. Rendimento: 1 sachê por copo ou 2 sachês por jarra de 750 ml.",
+      active: false,
+      track_stock: false,
+      stock: 0,
+      min_stock: 0,
+      source_menu: "custos-polpas-2026-12",
+    });
+    known.add(normalize(pulp.name));
+    created += 1;
+  }
+
+  return { updated, created, total: BEVERAGES.length + PULPS.length };
 }
