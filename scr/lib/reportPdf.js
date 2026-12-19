@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { brl, pct } from "@/lib/format";
+import { PAYMENT_LABELS } from "@/lib/reporting";
 
 const NAVY = [24, 39, 53];
 const MUTED = [107, 127, 141];
@@ -7,7 +8,7 @@ const LINE = [228, 234, 237];
 const SOFT = [244, 247, 249];
 const AMBER = [185, 119, 14];
 
-export function buildReportPdf({ subtitle, summary, payments, categories, top, series }) {
+export function buildReportPdf({ subtitle, summary, payments, categories, top, series, hours = [], highlights = [] }) {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -113,6 +114,23 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
     y += 15;
   };
 
+  if (highlights.length) {
+    heading("Situação atual");
+    highlights.forEach((item) => {
+      y = guard(30);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
+      doc.text(String(item.label).toUpperCase(), M, y);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...NAVY);
+      doc.text(String(item.value) + " · " + String(item.hint), M, y + 12);
+      y += 26;
+    });
+  }
+  const busyHours = hours.filter((row) => row.orders > 0).sort((a, b) => b.orders - a.orders).slice(0, 8);
+  if (busyHours.length) {
+    heading("Horários de maior movimento");
+    busyHours.forEach((row) => line(row.hour + " · " + row.orders + " comandas", brl(row.revenue)));
+  }
+
   const activeDays = series.filter((day) => day.revenue > 0 || day.profit !== 0);
   if (activeDays.length) {
     heading("Resultado por dia");
@@ -128,14 +146,7 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
   if (payments.length) {
     heading("Formas de pagamento");
     payments.forEach((item) => {
-      const labels = {
-        dinheiro: "Dinheiro",
-        credito: "Crédito",
-        debito: "Débito",
-        pix: "Pix",
-        outro: "Outro",
-      };
-      line(`${labels[item.key] || "Outro"} · ${pct(item.share)}`, brl(item.value));
+      line((PAYMENT_LABELS[item.key] || "Outro") + " · " + pct(item.share) + " · " + (item.count || 0) + " comandas", brl(item.value));
     });
   }
 
