@@ -1,4 +1,5 @@
 import { db } from "@/api/localDatabase";
+import { deductStockForOrder } from "@/lib/stockConsumption";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -236,13 +237,15 @@ function PdvPage() {
     try {
       const closedAt = new Date().toISOString();
       const saved = await persist({
-        status: "fechada",
+        status: "fechando",
         closed_at: closedAt,
         payment_method: payment.method,
         paid_amount: payment.paid,
         change_amount: payment.change,
         cash_session_id: cash?.id || "",
       });
+      await deductStockForOrder(saved.id, items);
+      await db.entities.Order.update(saved.id, { status: "fechada" });
       setCheckoutOpen(false);
       setReceipt({
         ...(saved || {}),
