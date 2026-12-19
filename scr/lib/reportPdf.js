@@ -20,7 +20,19 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
   const guard = (need) => {
     if (y + need > H - 54) {
       doc.addPage();
-      y = M + 10;
+      doc.setFillColor(...NAVY);
+      doc.rect(0, 0, W, 48, "F");
+      doc.setFillColor(...TEAL);
+      doc.rect(0, 0, 7, 48, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text("BANCADA DE VENDAS  /  RELATÓRIO GERENCIAL", M, 21);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(176, 200, 210);
+      doc.text(String(subtitle || "Período selecionado"), M, 35);
+      y = 66;
     }
     return y;
   };
