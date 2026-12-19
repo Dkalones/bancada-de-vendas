@@ -110,7 +110,7 @@ function createEntity(name) {
   };
 }
 
-const entityNames = ["Product", "StockItem", "Table", "Order", "Customer", "CashSession", "User"];
+const entityNames = ["Product", "StockItem", "StockMovement", "Table", "Order", "Customer", "CashSession", "User"];
 const entities = Object.fromEntries(entityNames.map((name) => [name, createEntity(name)]));
 
 async function uploadFile(input) {
