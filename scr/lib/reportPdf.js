@@ -114,6 +114,84 @@ export function buildReportPdf({ subtitle, summary, payments, categories, top, s
     y += 15;
   };
 
+  const drawDailyChart = () => {
+    const source = (series || []).filter((item) => item.revenue > 0 || item.profit !== 0);
+    if (!source.length) return;
+    heading("Gráfico · faturamento e lucro por dia");
+    const bucketCount = Math.min(14, source.length);
+    const buckets = Array.from({ length: bucketCount }, (_, index) => {
+      const start = Math.floor(index * source.length / bucketCount);
+      const end = Math.floor((index + 1) * source.length / bucketCount);
+      const group = source.slice(start, end);
+      return {
+        label: group.length > 1 ? group[0].day + "–" + group[group.length - 1].day : group[0].day,
+        revenue: group.reduce((sum, item) => sum + item.revenue, 0),
+        profit: group.reduce((sum, item) => sum + item.profit, 0),
+      };
+    });
+    const chartHeight = 112;
+    y = guard(chartHeight + 24);
+    const chartX = M + 18;
+    const chartW = W - M * 2 - 28;
+    const baseY = y + chartHeight - 18;
+    const max = Math.max(1, ...buckets.map((item) => Math.max(item.revenue, item.profit)));
+    const slot = chartW / buckets.length;
+    const barW = Math.max(3, Math.min(12, slot * 0.28));
+    doc.setDrawColor(...LINE);
+    doc.line(chartX, baseY, chartX + chartW, baseY);
+    buckets.forEach((item, index) => {
+      const center = chartX + slot * (index + 0.5);
+      const revenueH = item.revenue / max * 76;
+      const profitH = Math.max(0, item.profit) / max * 76;
+      doc.setFillColor(24, 188, 156);
+      doc.rect(center - barW - 1, baseY - revenueH, barW, revenueH, "F");
+      doc.setFillColor(...NAVY);
+      doc.rect(center + 1, baseY - profitH, barW, profitH, "F");
+      if (buckets.length <= 7 || index % 2 === 0) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6);
+        doc.setTextColor(...MUTED);
+        doc.text(item.label, center, baseY + 10, { align: "center" });
+      }
+    });
+    doc.setFillColor(24, 188, 156);
+    doc.rect(chartX, y + 2, 7, 7, "F");
+    doc.setFontSize(7);
+    doc.setTextColor(...MUTED);
+    doc.text("Faturamento", chartX + 11, y + 8);
+    doc.setFillColor(...NAVY);
+    doc.rect(chartX + 83, y + 2, 7, 7, "F");
+    doc.text("Lucro", chartX + 94, y + 8);
+    y = baseY + 24;
+  };
+
+  const drawDistributionChart = (title, entries, labelKey, valueKey) => {
+    const rows = (entries || []).filter((item) => Number(item[valueKey]) > 0).slice(0, 7);
+    if (!rows.length) return;
+    heading("Gráfico · " + title);
+    y = guard(rows.length * 22 + 12);
+    const max = Math.max(1, ...rows.map((item) => Number(item[valueKey]) || 0));
+    rows.forEach((item) => {
+      const label = String(item[labelKey] || "Outros");
+      const value = Number(item[valueKey]) || 0;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...NAVY);
+      doc.text(label.slice(0, 34), M, y);
+      doc.text(brl(value), W - M, y, { align: "right" });
+      y += 5;
+      doc.setFillColor(...SOFT);
+      doc.roundedRect(M, y, W - M * 2, 6, 3, 3, "F");
+      doc.setFillColor(24, 188, 156);
+      doc.roundedRect(M, y, (W - M * 2) * value / max, 6, 3, 3, "F");
+      y += 16;
+    });
+  };
+
+  drawDailyChart();
+  drawDistributionChart("formas de pagamento", payments, "key", "value");
+  drawDistributionChart("faturamento por categoria", categories, "label", "revenue");
+
   if (highlights.length) {
     heading("Situação atual");
     highlights.forEach((item) => {
