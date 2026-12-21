@@ -385,14 +385,24 @@ function PdvPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_368px]">
-        <MenuPanel
-          products={filtered}
-          category={category}
-          onCategory={setCategory}
-          query={query}
-          onQuery={setQuery}
-          onPick={addItem}
-        />
+        {productsLoading ? (
+          <div className="surface rounded-2xl p-8 text-center text-sm text-muted-foreground">Carregando cardápio…</div>
+        ) : productsError ? (
+          <div className="surface rounded-2xl border border-destructive/30 p-6">
+            <p className="font-semibold text-destructive">Não foi possível carregar o cardápio</p>
+            <p className="mt-2 break-words text-sm text-muted-foreground">{productsErrorDetail?.message || "Falha ao consultar o banco de dados na nuvem."}</p>
+            <Button type="button" onClick={() => retryProducts()} className="mt-4 h-10 rounded-xl">Tentar novamente</Button>
+          </div>
+        ) : (
+          <MenuPanel
+            products={filtered}
+            category={category}
+            onCategory={setCategory}
+            query={query}
+            onQuery={setQuery}
+            onPick={addItem}
+          />
+        )}
         <CartPanel
           title={type === "mesa" ? tableLabel || "Escolha uma mesa" : type === "balcao" ? "Balcão" : "Viagem"}
           subtitle={order?.number ? `Comanda ${order.number}` : "Nova comanda"}
