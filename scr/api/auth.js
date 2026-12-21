@@ -1,32 +1,25 @@
-async function request(path, options = {}) {
-  const response = await fetch(path, {
-    credentials: "same-origin",
-    headers: { "content-type": "application/json", ...(options.headers || {}) },
-    ...options,
+import { createServerFn, createMiddleware } from "@tanstack/react-start";
+import { readSession, verifyLogin, createSession, clearSession } from "@/api/session.server";
+
+export const authMiddleware = createMiddleware().server(async ({ next }) => {
+  const session = readSession();
+  if (!session) throw new Error("Sessão expirada. Entre novamente.");
+  return next({ context: { session } });
+});
+
+export const loginFn = createServerFn({ method: "POST" })
+  .validator((input) => input)
+  .handler(async ({ data }) => {
+    if (!verifyLogin(data?.username, data?.password)) {
+      return { success: false, message: "Usuário ou senha incorretos." };
+    }
+    createSession(process.env.BANCADA_LOGIN_USER);
+    return { success: true, user: { id: "admin", username: process.env.BANCADA_LOGIN_USER, full_name: process.env.BANCADA_LOGIN_NAME || "Administrador", role: "admin" } };
   });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = new Error(data?.message || data?.error || "Falha na autenticação.");
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
 
-export async function loginFn({ data } = {}) {
-  try {
-    const result = await request("/api/auth/login", { method: "POST", body: JSON.stringify(data || {}) });
-    return result;
-  } catch (error) {
-    if (error.status === 401) return { success: false, message: "Usuário ou senha incorretos." };
-    return { success: false, message: error.message || "Não foi possível entrar." };
-  }
-}
+export const currentUserFn = createServerFn({ method: "GET" }).handler(async () => readSession());
 
-export async function currentUserFn() {
-  return request("/api/auth/me", { method: "GET" });
-}
-
-export async function logoutFn() {
-  return request("/api/auth/logout", { method: "POST", body: "{}" });
-}
+export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
+  clearSession();
+  return { success: true };
+});
