@@ -3,7 +3,35 @@ import { loadCloudDatabase, saveCloudDatabase } from "@/api/blobStorage";
 const STORAGE_PREFIX = "bancada_vendas_v1:";
 const MIGRATION_KEY = "bancada_blob_migrated_v1";
 const ENTITY_NAMES = ["Product", "StockItem", "StockMovement", "Table", "Order", "Customer", "CashSession", "User"];
-const memoryStore = new Map();
+
+const INITIAL_BEVERAGE_COSTS = [
+  ["Coca lata zero", 3.5],
+  ["Água mineral s/gás", 1],
+  ["Sprite lata", 3.16],
+  ["Heineken", 6.37],
+  ["Água mineral com gás", 1.5],
+  ["Stella puro gold", 6.58],
+  ["H2O limoneto", 4.25],
+  ["Schweppes lata", 3.66],
+  ["Stella", 6.5],
+  ["Coca lata", 3.5],
+  ["Tônica", 3.5],
+  ["Guaraná zero lata", 3],
+  ["Guaraná normal lata", 3],
+  ["Fanta uva lata", 3.2],
+  ["Fanta laranja lata", 3.2],
+  ["Redbull", 8.25],
+  ["Corona zero", 7.5],
+  ["Corona", 7.5],
+  ["Budweiser", 5.5],
+];
+
+const INITIAL_PULP_COSTS = [
+  ["Polpa de manga", 7],
+  ["Polpa de acerola", 7],
+  ["Polpa de graviola", 7.5],
+  ["Polpa de cajá", 7],
+];
 
 function valueMatches(actual, expected) {
   if (expected && typeof expected === "object" && !Array.isArray(expected)) {
@@ -89,12 +117,68 @@ async function migrateLocalDataToCloud() {
   }
 }
 
+async function ensureInitialCatalog() {
+  const database = await loadCloudDatabase();
+  const products = Array.isArray(database.Product) ? [...database.Product] : [];
+  const stockItems = Array.isArray(database.StockItem) ? [...database.StockItem] : [];
+  const existingProductNames = new Set(products.map((item) => String(item.name || "").trim().toLocaleLowerCase("pt-BR")));
+  const existingStockNames = new Set(stockItems.map((item) => String(item.name || "").trim().toLocaleLowerCase("pt-BR")));
+  const now = new Date().toISOString();
+  let changed = false;
+
+  for (const [name, cost] of INITIAL_BEVERAGE_COSTS) {
+    const key = name.trim().toLocaleLowerCase("pt-BR");
+    if (existingProductNames.has(key)) continue;
+    products.push({
+      id: `seed-beverage-${key.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")}`,
+      name,
+      category: "Bebidas",
+      price: 0,
+      cost,
+      sku: "",
+      description: "Custo de aquisição informado em 19/12/2026. Definir preço de venda antes de ativar.",
+      active: false,
+      track_stock: false,
+      stock: 0,
+      min_stock: 0,
+      recipe: [],
+      created_at: now,
+      updated_at: now,
+    });
+    existingProductNames.add(key);
+    changed = true;
+  }
+
+  for (const [name, unit_cost] of INITIAL_PULP_COSTS) {
+    const key = name.trim().toLocaleLowerCase("pt-BR");
+    if (existingStockNames.has(key)) continue;
+    stockItems.push({
+      id: `seed-pulp-${key.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")}`,
+      name,
+      category: "Bebidas",
+      unit: "pct",
+      quantity: 0,
+      min_quantity: 0,
+      unit_cost,
+      supplier: "",
+      created_at: now,
+      updated_at: now,
+    });
+    existingStockNames.add(key);
+    changed = true;
+  }
+
+  if (changed) await saveCloudDatabase({ ...database, Product: products, StockItem: stockItems });
+}
+
 async function ensureMigration() {
   if (!migrationPromise) {
-    migrationPromise = migrateLocalDataToCloud().catch((error) => {
-      migrationPromise = undefined;
-      throw error;
-    });
+    migrationPromise = migrateLocalDataToCloud()
+      .then(ensureInitialCatalog)
+      .catch((error) => {
+        migrationPromise = undefined;
+        throw error;
+      });
   }
   return migrationPromise;
 }
