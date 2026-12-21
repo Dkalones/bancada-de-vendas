@@ -94,7 +94,7 @@ const MENU = [
   ["Suco de laranja e morango (copo)","Bebidas",13.00],
   ["Heineken","Bebidas",13.00],
   ["Império","Bebidas",12.00],
-  ["Estela","Bebidas",13.00],
+  ["Stella","Bebidas",13.00],
   ["Corona","Bebidas",13.00],
   ["Spaten","Bebidas",13.00],
   ["Heineken Zero","Bebidas",13.00],
@@ -198,18 +198,38 @@ function normalize(value) {
 
 export async function seedOBeccoMenu() {
   const existing = await db.entities.Product.list({ limit: 5000 });
-  const known = new Set(existing.map((item) => normalize(item.name)));
+  const byName = new Map(existing.map((item) => [normalize(item.name), item]));
   const toCreate = [];
+  const toUpdate = [];
+
   for (const [name, category, price, description = ""] of MENU) {
     const key = normalize(name);
-    if (known.has(key)) continue;
-    toCreate.push({
-      name, category, price, description, cost: 0, sku: "",
-      active: true, track_stock: false, stock: 0, min_stock: 0,
+    const current = byName.get(key);
+    const menuFields = {
+      name, category, price, description, active: true,
       source_menu: "o-beco-bistro-2026-12",
+    };
+
+    if (current) {
+      // O PDF enviado é a referência oficial: corrige preço, categoria e
+      // reativa os itens existentes sem alterar custo, estoque ou SKU.
+      const needsUpdate =
+        Number(current.price) !== price ||
+        current.category !== category ||
+        current.active !== true ||
+        (current.description || "") !== description ||
+        current.name !== name;
+      if (needsUpdate) toUpdate.push({ id: current.id, changes: menuFields });
+      continue;
+    }
+
+    toCreate.push({
+      ...menuFields,
+      cost: 0, sku: "", track_stock: false, stock: 0, min_stock: 0,
     });
-    known.add(key);
   }
+
+  const updated = await db.entities.Product.updateMany(toUpdate);
   const created = await db.entities.Product.createMany(toCreate);
-  return { created: created.length, total: MENU.length };
+  return { created: created.length, updated: updated.length, total: MENU.length };
 }
