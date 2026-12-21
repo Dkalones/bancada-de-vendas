@@ -17,17 +17,28 @@ function AuthedLayout() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    seedBeverageCosts()
-      .then(({ updated, created }) => {
-        if (updated > 0 || created > 0) queryClient.invalidateQueries({ queryKey: ["products"] });
-      })
-      .catch((error) => console.error("Falha ao cadastrar custos das bebidas:", error));
+    let cancelled = false;
 
-    seedOBeccoMenu()
-      .then(({ created }) => {
-        if (created > 0) queryClient.invalidateQueries({ queryKey: ["products"] });
-      })
-      .catch((error) => console.error("Falha ao cadastrar o cardápio do O Beco:", error));
+    async function syncCatalogs() {
+      try {
+        // Serializa as gravações: ambas atualizam o mesmo JSON no Blob.
+        // Executá-las em paralelo podia fazer uma sobrescrever a outra.
+        await seedBeverageCosts();
+        const menuResult = await seedOBeccoMenu();
+
+        if (!cancelled) {
+          await queryClient.invalidateQueries({ queryKey: ["products"] });
+          console.info("Catálogo sincronizado com sucesso.", menuResult);
+        }
+      } catch (error) {
+        console.error("Falha ao sincronizar os cadastros do sistema:", error);
+      }
+    }
+
+    syncCatalogs();
+    return () => {
+      cancelled = true;
+    };
   }, [queryClient]);
 
   return (
