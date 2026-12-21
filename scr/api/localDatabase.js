@@ -173,18 +173,19 @@ async function ensureInitialCatalog() {
 
 async function ensureMigration() {
   if (!migrationPromise) {
-    migrationPromise = migrateLocalDataToCloud()
-      .then(ensureInitialCatalog)
-      .catch((error) => {
-        migrationPromise = undefined;
-        throw error;
-      });
+    migrationPromise = migrateLocalDataToCloud().catch((error) => {
+      migrationPromise = undefined;
+      throw error;
+    });
   }
   return migrationPromise;
 }
 
 async function readCollection(name) {
   await ensureMigration();
+  // Confere o catálogo em cada leitura: se a primeira tentativa de seed falhou,
+  // a próxima navegação tenta novamente, sem duplicar os registros existentes.
+  await ensureInitialCatalog();
   const database = await loadCloudDatabase();
   return Array.isArray(database[name]) ? database[name] : [];
 }
