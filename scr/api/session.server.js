@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server";
 
-const COOKIE = "__Host-bancada-session";
+const COOKIE = "bancada_session";
 const SESSION_SECONDS = 60 * 60 * 12;
 
 function secret() {
