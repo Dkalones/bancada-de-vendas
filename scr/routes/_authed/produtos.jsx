@@ -101,7 +101,15 @@ function ProdutosPage() {
         </span>
       </div>
 
-      {!filtered.length ? (
+      {productsLoading ? (
+        <div className="surface rounded-2xl p-8 text-center text-sm text-muted-foreground">Carregando catálogo do armazenamento…</div>
+      ) : productsError ? (
+        <div className="surface rounded-2xl border border-destructive/30 p-6">
+          <p className="font-semibold text-destructive">Não foi possível carregar o cardápio</p>
+          <p className="mt-2 break-words text-sm text-muted-foreground">{productsErrorDetail?.message || "Falha ao consultar o banco de dados na nuvem."}</p>
+          <button type="button" onClick={() => retryProducts()} className="mt-4 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground">Tentar novamente</button>
+        </div>
+      ) : !filtered.length ? (
         <EmptyState
           icon={Package}
           title="Nenhum item encontrado"
