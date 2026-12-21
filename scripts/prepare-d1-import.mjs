@@ -16,7 +16,6 @@ const allowed = new Set(["Product", "StockItem", "StockMovement", "Table", "Orde
 const sqlString = (value) => "'" + String(value).replace(/'/g, "''") + "'";
 const statements = [
   "-- Importação aditiva: não apaga registros existentes.",
-  "BEGIN TRANSACTION;",
 ];
 let total = 0;
 for (const [collection, records] of Object.entries(database)) {
@@ -38,7 +37,6 @@ for (const [collection, records] of Object.entries(database)) {
     total += 1;
   }
 }
-statements.push("COMMIT;");
 const outputPath = resolve("cloudflare/d1/import.generated.sql");
 await writeFile(outputPath, statements.join("\n") + "\n", "utf8");
 console.log(`Arquivo SQL gerado: ${outputPath}`);
