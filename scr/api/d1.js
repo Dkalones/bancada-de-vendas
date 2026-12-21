@@ -33,8 +33,8 @@ function sortRecords(records, sort) {
     return descending ? -result : result;
   });
 }
-async function readCollection(collection) {
-  const result = await env.DB.prepare("SELECT data FROM records WHERE collection = ? ORDER BY created_at ASC").bind(collection).all();
+async function readCollection(collection, DB) {
+  const result = await DB.prepare("SELECT data FROM records WHERE collection = ? ORDER BY created_at ASC").bind(collection).all();
   return (result.results || []).map((row) => JSON.parse(row.data));
 }
 function normalize(record, now) {
@@ -43,9 +43,9 @@ function normalize(record, now) {
   if (!id) throw new Error("Cada registro precisa ter um ID.");
   return { ...record, id, created_at: record.created_at || now, updated_at: now };
 }
-function upsertStatement(collection, record, now) {
+function upsertStatement(collection, record, now, DB) {
   const item = normalize(record, now);
-  return env.DB.prepare(
+  return DB.prepare(
     "INSERT INTO records (collection, id, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?) " +
     "ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
   ).bind(collection, item.id, JSON.stringify(item), item.created_at, now);
@@ -61,7 +61,7 @@ export const d1OperationFn = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
 
     if (operation === "list" || operation === "filter" || operation === "count") {
-      let records = await readCollection(collection);
+      let records = await readCollection(collection, env.DB);
       if (operation === "filter" || operation === "count") records = records.filter((item) => matches(item, data.criteria || {}));
       if (operation === "count") return { count: records.length };
       records = sortRecords(records, data.options?.sort || data.options?.order);
@@ -79,7 +79,7 @@ export const d1OperationFn = createServerFn({ method: "POST" })
       const inputs = operation === "create" ? [data.record] : data.records;
       if (!Array.isArray(inputs) || inputs.length > 80) throw new Error("Lote inválido: limite de 80 registros.");
       const records = inputs.map((record) => normalize(record, now));
-      if (records.length) await env.DB.batch(records.map((record) => upsertStatement(collection, record, now)));
+      if (records.length) await env.DB.batch(records.map((record) => upsertStatement(collection, record, now, env.DB)));
       return { records };
     }
 
@@ -95,11 +95,11 @@ export const d1OperationFn = createServerFn({ method: "POST" })
         if (!row) continue;
         const previous = JSON.parse(row.data);
         const record = normalize({ ...previous, ...change.changes, id: change.id, created_at: previous.created_at }, now);
-        statements.push(upsertStatement(collection, record, now));
+        statements.push(upsertStatement(collection, record, now, env.DB));
         updated.push(record);
       }
       const created = creates.map((record) => normalize(record, now));
-      statements.push(...created.map((record) => upsertStatement(collection, record, now)));
+      statements.push(...created.map((record) => upsertStatement(collection, record, now, env.DB)));
       if (statements.length) await env.DB.batch(statements);
       return { updated, created };
     }
