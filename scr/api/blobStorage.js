@@ -3,16 +3,18 @@ import { createServerFn } from "@tanstack/react-start";
 const BLOB_PATH = "bancada-vendas/database.json";
 
 function getBlobCredentials() {
-  const oidcToken = process.env.VERCEL_OIDC_TOKEN;
-  const storeId = process.env.BANCADA_STORE_ID || process.env.BLOB_STORE_ID;
+  // No runtime da Vercel, o SDK obtém o OIDC pelo contexto da requisição.
+  // Passar process.env.VERCEL_OIDC_TOKEN explicitamente pode bloquear essa
+  // resolução automática quando o token chega pelo header x-vercel-oidc-token.
+  const storeId = process.env.BLOB_STORE_ID || process.env.BANCADA_STORE_ID;
 
-  if (!oidcToken || !storeId) {
+  if (!storeId) {
     throw new Error(
-      "A conexão OIDC do Vercel Blob não está disponível. Verifique VERCEL_OIDC_TOKEN e BANCADA_STORE_ID nas configurações do projeto."
+      "O identificador do Vercel Blob não está disponível. Verifique BLOB_STORE_ID nas configurações do projeto."
     );
   }
 
-  return { oidcToken, storeId };
+  return { storeId };
 }
 
 export const loadCloudDatabase = createServerFn({ method: "GET" }).handler(async () => {
