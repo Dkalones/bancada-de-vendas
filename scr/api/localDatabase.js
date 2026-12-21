@@ -1,33 +1,6 @@
-const STORAGE_PREFIX = "bancada_vendas_v1:";
-const memoryStore = new Map();
+import { loadCloudDatabase, saveCloudDatabase } from "@/api/blobStorage";
 
-function storageAvailable() {
-  return typeof window !== "undefined" && !!window.localStorage;
-}
-
-function readCollection(name) {
-  if (!storageAvailable()) return memoryStore.get(name) || [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_PREFIX + name);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeCollection(name, records) {
-  if (!storageAvailable()) {
-    memoryStore.set(name, records);
-    return;
-  }
-  try {
-    window.localStorage.setItem(STORAGE_PREFIX + name, JSON.stringify(records));
-    window.dispatchEvent(new CustomEvent("bancada:data-changed", { detail: { collection: name } }));
-  } catch (error) {
-    throw new Error("Não foi possível salvar os dados neste dispositivo. Verifique o espaço disponível no navegador.", { cause: error });
-  }
-}
+const ENTITY_NAMES = ["Product", "StockItem", "StockMovement", "Table", "Order", "Customer", "CashSession", "User"];
 
 function valueMatches(actual, expected) {
   if (expected && typeof expected === "object" && !Array.isArray(expected)) {
@@ -68,50 +41,62 @@ function makeId() {
   return `reg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+async function readCollection(name) {
+  const database = await loadCloudDatabase();
+  return Array.isArray(database[name]) ? database[name] : [];
+}
+
+async function writeCollection(name, records) {
+  const database = await loadCloudDatabase();
+  await saveCloudDatabase({ ...database, [name]: records });
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("bancada:data-changed", { detail: { collection: name } }));
+  }
+}
+
 function createEntity(name) {
   return {
     async list(options = {}) {
-      const records = sortRecords(readCollection(name), options.sort || options.order);
+      const records = sortRecords(await readCollection(name), options.sort || options.order);
       return records.slice(0, Number(options.limit) > 0 ? Number(options.limit) : records.length);
     },
     async filter(criteria = {}, options = {}) {
-      const records = sortRecords(readCollection(name).filter((item) => matches(item, criteria)), options.sort || options.order);
+      const records = sortRecords((await readCollection(name)).filter((item) => matches(item, criteria)), options.sort || options.order);
       return records.slice(0, Number(options.limit) > 0 ? Number(options.limit) : records.length);
     },
     async get(id) {
-      return readCollection(name).find((item) => item.id === id) || null;
+      return (await readCollection(name)).find((item) => item.id === id) || null;
     },
     async create(data = {}) {
-      const records = readCollection(name);
+      const records = await readCollection(name);
       const now = new Date().toISOString();
       const record = { ...data, id: data.id || makeId(), created_at: data.created_at || now, updated_at: now };
       records.push(record);
-      writeCollection(name, records);
+      await writeCollection(name, records);
       return record;
     },
     async update(id, changes = {}) {
-      const records = readCollection(name);
+      const records = await readCollection(name);
       const index = records.findIndex((item) => item.id === id);
       if (index < 0) throw new Error(`Registro não encontrado em ${name}: ${id}`);
       records[index] = { ...records[index], ...changes, id, updated_at: new Date().toISOString() };
-      writeCollection(name, records);
+      await writeCollection(name, records);
       return records[index];
     },
     async delete(id) {
-      const records = readCollection(name);
+      const records = await readCollection(name);
       const next = records.filter((item) => item.id !== id);
       if (next.length === records.length) return { success: false };
-      writeCollection(name, next);
+      await writeCollection(name, next);
       return { success: true };
     },
     async count(criteria = {}) {
-      return readCollection(name).filter((item) => matches(item, criteria)).length;
+      return (await readCollection(name)).filter((item) => matches(item, criteria)).length;
     },
   };
 }
 
-const entityNames = ["Product", "StockItem", "StockMovement", "Table", "Order", "Customer", "CashSession", "User"];
-const entities = Object.fromEntries(entityNames.map((name) => [name, createEntity(name)]));
+const entities = Object.fromEntries(ENTITY_NAMES.map((name) => [name, createEntity(name)]));
 
 async function uploadFile(input) {
   const file = input?.file || input;
@@ -133,6 +118,5 @@ export const db = {
   entities,
   integrations: { Core: { UploadFile: uploadFile } },
 };
-
 
 export default db;
