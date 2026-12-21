@@ -3,6 +3,7 @@ import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/AuthContext";
+import LoadingScreen from "@/components/LoadingScreen";
 import appCss from "@/index.css?url";
 
 export const Route = createRootRoute({
@@ -24,6 +25,9 @@ export const Route = createRootRoute({
     ],
   }),
   errorComponent: DefaultCatchBoundary,
+  pendingMs: 150,
+  pendingMinMs: 450,
+  pendingComponent: LoadingScreen,
   notFoundComponent: () => <NotFound />,
   shellComponent: RootDocument,
   component: RootComponent,
