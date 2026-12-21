@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { createServerFn, createMiddleware } from "@tanstack/react-start";
 
 export const authMiddleware = createMiddleware().server(async ({ next }) => {
@@ -10,7 +11,6 @@ export const authMiddleware = createMiddleware().server(async ({ next }) => {
 export const loginFn = createServerFn({ method: "POST" })
   .validator((input) => input)
   .handler(async ({ data }) => {
-    const { env } = await import("cloudflare:workers");
     const { verifyLogin, createSession } = await import("@/api/session.server");
     if (!verifyLogin(data?.username, data?.password)) {
       return { success: false, message: "Usuário ou senha incorretos." };
