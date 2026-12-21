@@ -1,41 +1,46 @@
-# Cloudflare D1 — Balcão de Vendas
+# Bancada de Vendas — Cloudflare Workers + D1
 
-Esta pasta prepara a API de acesso ao D1. Ela ainda não substitui o adaptador Blob do aplicativo: a integração Vercel → Worker precisa ser implementada e validada antes de qualquer troca em produção.
+O aplicativo roda integralmente na Cloudflare: TanStack Start no Worker, Cloudflare D1 para persistência e sessões assinadas por cookie HttpOnly. Não utiliza Vercel, Vercel Blob ou Base44.
 
 ## Recursos
 
-- D1 database: `bancada`
-- Database ID: `b39d54c5-7f82-479c-91e7-924e53e0538f`
-- Worker: `bancada-d1-api`
-- Binding: `DB`
-- Coleções aceitas: Product, StockItem, StockMovement, Table, Order, Customer, CashSession e User.
+- Worker principal: `bancada-de-vendas`
+- D1: `bancada`
+- Binding no código: `env.DB` (binding `DB`)
+- Migrações: `cloudflare/d1/migrations`
+- Autenticação: usuário e senha definidos como secrets do Worker; cookie HttpOnly, Secure e SameSite=Lax.
+- Coleções: Product, StockItem, StockMovement, Table, Order, Customer, CashSession e User.
 
-## Publicação inicial
+## Preparar a conta Cloudflare
 
-1. Instale o Wrangler localmente: `npm install --save-dev wrangler`.
-2. Entre na conta Cloudflare: `npx wrangler login`.
-3. A partir desta pasta, aplique o schema: `npx wrangler d1 migrations apply bancada --remote`.
-4. Defina um segredo forte no Worker: `npx wrangler secret put BANCADA_API_SECRET`.
-5. Publique: `npx wrangler deploy`.
-6. Teste `GET /health` enviando `Authorization: Bearer <segredo>`.
+1. Instale as dependências: `npm install`.
+2. Autentique o Wrangler: `npx wrangler login`.
+3. Aplique a migração no banco remoto: `npx wrangler d1 migrations apply bancada --remote`.
+4. Cadastre o usuário do sistema: `npx wrangler secret put BANCADA_LOGIN_USER`.
+5. Cadastre a senha: `npx wrangler secret put BANCADA_LOGIN_PASSWORD`.
+6. Gere uma chave aleatória com pelo menos 32 caracteres e cadastre: `npx wrangler secret put BANCADA_SESSION_SECRET`.
+7. Opcionalmente, cadastre o nome exibido: `npx wrangler secret put BANCADA_LOGIN_NAME`.
+8. Faça o deploy: `npm run deploy`.
 
-Não coloque o segredo em variáveis VITE_ nem no código do navegador. Ele deve ser usado exclusivamente em funções server-side da Vercel, como `BANCADA_D1_API_URL` e `BANCADA_D1_API_SECRET`.
+Não coloque senhas ou segredos em variáveis `VITE_*`, no Git ou no navegador.
 
-## API inicial
+## Desenvolvimento e validação
 
-- `GET /health`
-- `GET /v1/collections/:collection?filter=<JSON>&sort=<campo>&limit=<n>`
-- `GET /v1/collections/:collection/:id`
-- `POST /v1/collections/:collection` — cria um registro ou uma lista de registros.
-- `PUT /v1/collections/:collection/:id` — atualiza parcialmente um registro existente.
-- `DELETE /v1/collections/:collection/:id`
+- `npm run dev`: desenvolvimento com o runtime Cloudflare local.
+- `npm run build`: build para Workers.
+- `npx wrangler deploy --dry-run`: valida o pacote sem publicar.
+- `npm run deploy`: build e publicação.
+- `npm run cf-typegen`: gera tipos das bindings.
 
-Todas as rotas exigem autenticação Bearer. O Worker não aceita nomes de coleção arbitrários.
+## Dados existentes e migração
 
-## Segurança e migração
+A aplicação grava diretamente nas tabelas D1 por operações server-side autenticadas. A migração automática do navegador preserva registros que ainda estejam no `localStorage` legado, sem apagar a cópia local.
 
-- O banco começa vazio; nenhum dado do Blob foi copiado.
-- Não apague nem altere o Blob antigo.
-- Não aponte a produção para este Worker até concluir a adaptação do adaptador do aplicativo, importação verificada, testes de concorrência e testes funcionais.
-- A API inicial fornece operações individuais. Antes de migrar fluxos críticos (fechamento de venda, baixa de estoque e caixa), implementar endpoint transacional em lote para cada operação de negócio; não simular transações com várias chamadas HTTP independentes.
-- A importação deve ser idempotente e conferir contagem por coleção e amostras por ID antes de liberar o corte.
+**Importante:** dados que existam somente no Vercel Blob não são transferidos automaticamente. Antes de desligar a antiga implantação, exporte o arquivo JSON do Blob e faça a importação verificada para D1. Não apague o Blob antigo até comparar as quantidades por coleção e conferir amostras dos registros.
+
+## Segurança e operação
+
+- O acesso às operações D1 passa pelo middleware de sessão.
+- A sessão expira em 12 horas e é assinada no servidor.
+- As operações em lote são limitadas a 80 registros por chamada.
+- O schema usa chave composta por coleção e ID, permitindo UPSERT idempotente.
