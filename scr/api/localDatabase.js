@@ -1,4 +1,4 @@
-import { d1OperationFn } from "@/api/d1.server";
+import { d1OperationFn } from "@/api/d1";
 
 const STORAGE_PREFIX = "bancada_vendas_v1:";
 const MIGRATION_KEY = "bancada_d1_migrated_v1";
