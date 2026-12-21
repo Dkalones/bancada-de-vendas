@@ -44,8 +44,8 @@ function normalize(value) {
 export async function seedBeverageCosts() {
   const products = await db.entities.Product.list({ limit: 5000 });
   const known = new Set(products.map((product) => normalize(product.name)));
-  let updated = 0;
-  let created = 0;
+  const updates = [];
+  const toCreate = [];
 
   for (const beverage of BEVERAGES) {
     const acceptedNames = [beverage.name, ...(beverage.aliases || [])].map(normalize);
@@ -54,8 +54,7 @@ export async function seedBeverageCosts() {
     if (matches.length) {
       for (const product of matches) {
         if (Number(product.cost) !== beverage.cost) {
-          await db.entities.Product.update(product.id, { cost: beverage.cost });
-          updated += 1;
+          updates.push({ id: product.id, changes: { cost: beverage.cost } });
         }
       }
       continue;
@@ -63,7 +62,7 @@ export async function seedBeverageCosts() {
 
     const name = beverage.name;
     if (known.has(normalize(name))) continue;
-    await db.entities.Product.create({
+    toCreate.push({
       name,
       category: "Bebidas",
       price: 0,
@@ -77,7 +76,6 @@ export async function seedBeverageCosts() {
       source_menu: "custos-bebidas-2026-12",
     });
     known.add(normalize(name));
-    created += 1;
   }
 
   // Polpas são insumos comprados por pacote/sachê; ficam inativas no PDV.
@@ -88,18 +86,17 @@ export async function seedBeverageCosts() {
     if (matches.length) {
       for (const product of matches) {
         if (Number(product.cost) !== pulp.cost) {
-          await db.entities.Product.update(product.id, {
+          updates.push({ id: product.id, changes: {
             cost: pulp.cost,
             description: "Custo por pacote/sachê. Rendimento: 1 sachê por copo ou 2 sachês por jarra de 750 ml.",
-          });
-          updated += 1;
+          } });
         }
       }
       continue;
     }
 
     if (known.has(normalize(pulp.name))) continue;
-    await db.entities.Product.create({
+    toCreate.push({
       name: pulp.name,
       category: "Bebidas",
       price: 0,
@@ -113,8 +110,9 @@ export async function seedBeverageCosts() {
       source_menu: "custos-polpas-2026-12",
     });
     known.add(normalize(pulp.name));
-    created += 1;
   }
 
-  return { updated, created, total: BEVERAGES.length + PULPS.length };
+  const updated = await db.entities.Product.updateMany(updates);
+  const created = await db.entities.Product.createMany(toCreate);
+  return { updated: updated.length, created: created.length, total: BEVERAGES.length + PULPS.length };
 }
