@@ -122,11 +122,14 @@ function createEntity(collection) {
       const now = new Date().toISOString();
       const normalizedCreates = creates.map((data = {}) => ({ ...data, id: String(data.id || makeId()), created_at: data.created_at || now, updated_at: now }));
       const updated = [];
-      for (let offset = 0; offset < Math.max(updates.length, normalizedCreates.length); offset += 80) {
-        const result = await operate("applyBatch", collection, {
-          updates: updates.slice(offset, offset + 80),
-          creates: normalizedCreates.slice(offset, offset + 80),
-        });
+      let updateOffset = 0;
+      let createOffset = 0;
+      while (updateOffset < updates.length || createOffset < normalizedCreates.length) {
+        const updateChunk = updates.slice(updateOffset, updateOffset + 80);
+        updateOffset += updateChunk.length;
+        const createChunk = normalizedCreates.slice(createOffset, createOffset + (80 - updateChunk.length));
+        createOffset += createChunk.length;
+        const result = await operate("applyBatch", collection, { updates: updateChunk, creates: createChunk });
         updated.push(...(result.updated || []));
       }
       dispatchChanged(collection);
