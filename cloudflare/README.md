@@ -32,15 +32,24 @@ Não coloque senhas ou segredos em variáveis `VITE_*`, no Git ou no navegador.
 - `npm run deploy`: build e publicação.
 - `npm run cf-typegen`: gera tipos das bindings.
 
-## Dados existentes e migração
+## Migração dos dados antigos
 
-A aplicação grava diretamente nas tabelas D1 por operações server-side autenticadas. A migração automática do navegador preserva registros que ainda estejam no `localStorage` legado, sem apagar a cópia local.
+A migração automática do navegador preserva registros que ainda estejam no `localStorage` legado, sem apagar a cópia local.
 
-**Importante:** dados que existam somente no Vercel Blob não são transferidos automaticamente. Antes de desligar a antiga implantação, exporte o arquivo JSON do Blob e faça a importação verificada para D1. Não apague o Blob antigo até comparar as quantidades por coleção e conferir amostras dos registros.
+Dados que existam somente no Vercel Blob precisam ser exportados antes de desligar a antiga implantação:
+
+1. Exporte o objeto JSON completo do banco antigo, mantendo as coleções e os IDs.
+2. Salve o arquivo localmente, por exemplo como `backup-bancada.json`.
+3. Gere o SQL aditivo: `node scripts/prepare-d1-import.mjs ./backup-bancada.json`.
+4. Revise `cloudflare/d1/import.generated.sql` e confirme se os registros e IDs estão corretos.
+5. Importe no D1 remoto: `npx wrangler d1 execute bancada --remote --file=cloudflare/d1/import.generated.sql`.
+6. Confira as quantidades por coleção e amostras de registros antes de liberar o sistema.
+
+A importação usa UPSERT por coleção e ID: não apaga registros que já existam no D1. Mantenha o backup original e o Vercel Blob antigo até concluir a conferência.
 
 ## Segurança e operação
 
-- O acesso às operações D1 passa pelo middleware de sessão.
+- As operações de leitura e escrita do D1 são executadas em server functions e protegidas pelo middleware de sessão.
 - A sessão expira em 12 horas e é assinada no servidor.
 - As operações em lote são limitadas a 80 registros por chamada.
 - O schema usa chave composta por coleção e ID, permitindo UPSERT idempotente.
