@@ -33,7 +33,7 @@ export const loadCloudDatabase = createServerFn({ method: "GET" }).handler(async
     ...credentials,
   });
 
-  if (!result || result.status !== 200) {
+  if (!result || result.statusCode !== 200 || !result.stream) {
     throw new Error("Não foi possível carregar os dados do Vercel Blob.");
   }
 
