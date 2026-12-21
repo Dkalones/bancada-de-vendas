@@ -321,10 +321,6 @@ async function uploadFile(input) {
 }
 
 export const db = {
-  auth: {
-    isAuthenticated: async () => !!(await import("@/lib/localAuth")).getLocalSession(),
-    me: async () => (await import("@/lib/localAuth")).getLocalSession(),
-  },
   entities,
   integrations: { Core: { UploadFile: uploadFile } },
 };
