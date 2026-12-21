@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { authMiddleware } from "@/api/auth";
 
 const BLOB_PATH = "bancada-vendas/database.json";
 
@@ -17,7 +18,7 @@ function getBlobCredentials() {
   return { storeId };
 }
 
-export const loadCloudDatabase = createServerFn({ method: "GET" }).handler(async () => {
+export const loadCloudDatabase = createServerFn({ method: "GET" }).middleware([authMiddleware]).handler(async () => {
   const { list, get } = await import("@vercel/blob");
   const credentials = getBlobCredentials();
   const { blobs } = await list({
@@ -46,6 +47,7 @@ export const loadCloudDatabase = createServerFn({ method: "GET" }).handler(async
 });
 
 export const saveCloudDatabase = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
   .validator((input) => input)
   .handler(async (input) => {
     // TanStack Start pode entregar o payload embrulhado em { data }.
