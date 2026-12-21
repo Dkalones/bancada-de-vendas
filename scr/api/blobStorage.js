@@ -46,14 +46,23 @@ export const loadCloudDatabase = createServerFn({ method: "GET" }).handler(async
 });
 
 export const saveCloudDatabase = createServerFn({ method: "POST" })
-  .validator((data) => data)
-  .handler(async ({ data }) => {
-    if (!data || typeof data !== "object" || Array.isArray(data)) {
-      throw new Error("Formato de dados inválido.");
+  .validator((input) => input)
+  .handler(async (input) => {
+    // TanStack Start pode entregar o payload embrulhado em { data }.
+    // Aceita também o objeto raiz diretamente para evitar rejeição por
+    // diferenças de serialização entre versões do client/server.
+    const payload =
+      input && typeof input === "object" && "data" in input
+        ? input.data
+        : input;
+
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      const received = input == null ? String(input) : Array.isArray(input) ? "array" : typeof input;
+      throw new Error(`Formato de dados inválido (recebido: ${received}).`);
     }
 
     const { put } = await import("@vercel/blob");
-    const blob = await put(BLOB_PATH, JSON.stringify(data), {
+    const blob = await put(BLOB_PATH, JSON.stringify(payload), {
       access: "private",
       addRandomSuffix: false,
       allowOverwrite: true,
