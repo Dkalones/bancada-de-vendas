@@ -220,6 +220,35 @@ function createEntity(name) {
       await writeCollection(name, records);
       return record;
     },
+    async createMany(items = []) {
+      if (!Array.isArray(items) || items.length === 0) return [];
+      const records = await readCollection(name);
+      const now = new Date().toISOString();
+      const created = items.map((data = {}) => ({
+        ...data,
+        id: data.id || makeId(),
+        created_at: data.created_at || now,
+        updated_at: now,
+      }));
+      await writeCollection(name, [...records, ...created]);
+      return created;
+    },
+    async updateMany(updates = []) {
+      if (!Array.isArray(updates) || updates.length === 0) return [];
+      const records = await readCollection(name);
+      const now = new Date().toISOString();
+      const byId = new Map(updates.map(({ id, changes }) => [id, changes]));
+      const changed = [];
+      const next = records.map((record) => {
+        const changes = byId.get(record.id);
+        if (!changes) return record;
+        const updated = { ...record, ...changes, id: record.id, updated_at: now };
+        changed.push(updated);
+        return updated;
+      });
+      if (changed.length) await writeCollection(name, next);
+      return changed;
+    },
     async update(id, changes = {}) {
       const records = await readCollection(name);
       const index = records.findIndex((item) => item.id === id);
