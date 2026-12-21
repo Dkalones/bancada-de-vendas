@@ -229,7 +229,11 @@ export async function seedOBeccoMenu() {
     });
   }
 
-  const updated = await db.entities.Product.updateMany(toUpdate);
-  const created = await db.entities.Product.createMany(toCreate);
+  // Uma única gravação no Blob para todo o cardápio, em vez de duas gravações
+  // completas do banco (uma para atualizações e outra para inclusões).
+  const { updated, created } = await db.entities.Product.applyBatch({
+    updates: toUpdate,
+    creates: toCreate,
+  });
   return { created: created.length, updated: updated.length, total: MENU.length };
 }
