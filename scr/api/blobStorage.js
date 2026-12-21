@@ -17,7 +17,7 @@ export const loadCloudDatabase = createServerFn({ method: "GET" }).handler(async
 });
 
 export const saveCloudDatabase = createServerFn({ method: "POST" })
-  .inputValidator((data) => data)
+  .validator((data) => data)
   .handler(async ({ data }) => {
     if (!data || typeof data !== "object" || Array.isArray(data)) {
       throw new Error("Formato de dados inválido.");
