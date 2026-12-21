@@ -242,6 +242,33 @@ function createEntity(name) {
       await writeCollection(name, [...records, ...created]);
       return created;
     },
+    async applyBatch({ updates = [], creates = [] } = {}) {
+      if (!Array.isArray(updates) || !Array.isArray(creates)) {
+        throw new Error("Lote de alterações inválido.");
+      }
+      if (!updates.length && !creates.length) return { updated: [], created: [] };
+      const records = await readCollection(name);
+      const now = new Date().toISOString();
+      const byId = new Map(updates.map(({ id, changes }) => [id, changes]));
+      const updated = [];
+      const next = records.map((record) => {
+        const changes = byId.get(record.id);
+        if (!changes) return record;
+        const item = { ...record, ...changes, id: record.id, updated_at: now };
+        updated.push(item);
+        return item;
+      });
+      const created = creates.map((data = {}) => ({
+        ...data,
+        id: data.id || makeId(),
+        created_at: data.created_at || now,
+        updated_at: now,
+      }));
+      if (updated.length || created.length) {
+        await writeCollection(name, [...next, ...created]);
+      }
+      return { updated, created };
+    },
     async updateMany(updates = []) {
       if (!Array.isArray(updates) || updates.length === 0) return [];
       const records = await readCollection(name);
