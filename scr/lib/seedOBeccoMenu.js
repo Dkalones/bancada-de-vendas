@@ -199,17 +199,17 @@ function normalize(value) {
 export async function seedOBeccoMenu() {
   const existing = await db.entities.Product.list({ limit: 5000 });
   const known = new Set(existing.map((item) => normalize(item.name)));
-  let created = 0;
+  const toCreate = [];
   for (const [name, category, price, description = ""] of MENU) {
     const key = normalize(name);
     if (known.has(key)) continue;
-    await db.entities.Product.create({
+    toCreate.push({
       name, category, price, description, cost: 0, sku: "",
       active: true, track_stock: false, stock: 0, min_stock: 0,
       source_menu: "o-beco-bistro-2026-12",
     });
     known.add(key);
-    created += 1;
   }
-  return { created, total: MENU.length };
+  const created = await db.entities.Product.createMany(toCreate);
+  return { created: created.length, total: MENU.length };
 }
