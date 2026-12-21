@@ -117,7 +117,10 @@ async function migrateLocalDataToCloud() {
   }
 }
 
+let initialCatalogPromise;
 async function ensureInitialCatalog() {
+  if (!initialCatalogPromise) {
+    initialCatalogPromise = (async () => {
   const database = await loadCloudDatabase();
   const products = Array.isArray(database.Product) ? [...database.Product] : [];
   const stockItems = Array.isArray(database.StockItem) ? [...database.StockItem] : [];
@@ -169,6 +172,12 @@ async function ensureInitialCatalog() {
   }
 
   if (changed) await saveCloudDatabase({ data: { ...database, Product: products, StockItem: stockItems } });
+    })().catch((error) => {
+      initialCatalogPromise = undefined;
+      throw error;
+    });
+  }
+  return initialCatalogPromise;
 }
 
 async function ensureMigration() {
