@@ -22,7 +22,7 @@ const CATEGORIES = ["Todos", ...PRODUCT_CATEGORIES];
 
 function ProdutosPage() {
   const queryClient = useQueryClient();
-  const { data: products = [] } = useQuery(productsQuery);
+  const { data: products = [], isLoading: productsLoading, isError: productsError, error: productsErrorDetail, refetch: retryProducts } = useQuery(productsQuery);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todos");
   const [dialogOpen, setDialogOpen] = useState(false);
