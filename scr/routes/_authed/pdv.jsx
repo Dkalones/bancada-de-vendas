@@ -45,7 +45,7 @@ function PdvPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const { data: products = [] } = useQuery(productsQuery);
+  const { data: products = [], isLoading: productsLoading, isError: productsError, error: productsErrorDetail, refetch: retryProducts } = useQuery(productsQuery);
   const { data: tables = [] } = useQuery(tablesQuery);
   const { data: openOrders = [], isFetched } = useQuery(openOrdersQuery);
   const { data: cash = null } = useQuery(currentCashQuery);
