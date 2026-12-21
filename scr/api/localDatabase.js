@@ -1,6 +1,9 @@
 import { loadCloudDatabase, saveCloudDatabase } from "@/api/blobStorage";
 
+const STORAGE_PREFIX = "bancada_vendas_v1:";
+const MIGRATION_KEY = "bancada_blob_migrated_v1";
 const ENTITY_NAMES = ["Product", "StockItem", "StockMovement", "Table", "Order", "Customer", "CashSession", "User"];
+const memoryStore = new Map();
 
 function valueMatches(actual, expected) {
   if (expected && typeof expected === "object" && !Array.isArray(expected)) {
@@ -41,12 +44,69 @@ function makeId() {
   return `reg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// Migra os dados antigos do localStorage para a nuvem sem apagar registros já existentes.
+let migrationPromise;
+async function migrateLocalDataToCloud() {
+  if (typeof window === "undefined" || window.localStorage.getItem(MIGRATION_KEY) === "true") return;
+  const localData = {};
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (!key?.startsWith(STORAGE_PREFIX)) continue;
+      const collection = key.slice(STORAGE_PREFIX.length);
+      try {
+        const parsed = JSON.parse(window.localStorage.getItem(key) || "null");
+        if (Array.isArray(parsed) && parsed.length) localData[collection] = parsed;
+      } catch {
+        // Mantém a informação original no navegador; não migra conteúdo inválido.
+      }
+    }
+    const hasLocalRecords = Object.values(localData).some((records) => records.length > 0);
+    if (hasLocalRecords) {
+      const cloudData = await loadCloudDatabase();
+      const merged = { ...cloudData };
+      for (const [collection, localRecords] of Object.entries(localData)) {
+        const cloudRecords = Array.isArray(cloudData[collection]) ? cloudData[collection] : [];
+        const byId = new Map();
+        for (const record of cloudRecords) {
+          const key = record?.id != null ? String(record.id) : JSON.stringify(record);
+          byId.set(key, record);
+        }
+        // Em caso de mesmo ID, prevalece o registro local mais recente.
+        for (const record of localRecords) {
+          const key = record?.id != null ? String(record.id) : JSON.stringify(record);
+          byId.set(key, record);
+        }
+        merged[collection] = [...byId.values()];
+      }
+      await saveCloudDatabase(merged);
+    }
+    // Só marca como migrado depois de concluir a gravação com sucesso.
+    window.localStorage.setItem(MIGRATION_KEY, "true");
+  } catch (error) {
+    console.error("Falha ao migrar os dados locais para o Vercel Blob:", error);
+    throw error;
+  }
+}
+
+async function ensureMigration() {
+  if (!migrationPromise) {
+    migrationPromise = migrateLocalDataToCloud().catch((error) => {
+      migrationPromise = undefined;
+      throw error;
+    });
+  }
+  return migrationPromise;
+}
+
 async function readCollection(name) {
+  await ensureMigration();
   const database = await loadCloudDatabase();
   return Array.isArray(database[name]) ? database[name] : [];
 }
 
 async function writeCollection(name, records) {
+  await ensureMigration();
   const database = await loadCloudDatabase();
   await saveCloudDatabase({ ...database, [name]: records });
   if (typeof window !== "undefined") {
