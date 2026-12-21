@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { nitro } from "nitro/vite";
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -30,9 +30,7 @@ const BROWSER_PREBUNDLE = [
 ];
 
 export default defineConfig({
-  resolve: {
-    alias: { "@": fileURLToPath(new URL("./scr", import.meta.url)) },
-  },
+  resolve: { alias: { "@": fileURLToPath(new URL("./scr", import.meta.url)) } },
   optimizeDeps: { include: [...PREBUNDLE, ...BROWSER_PREBUNDLE] },
   environments: {
     ssr: {
@@ -41,8 +39,8 @@ export default defineConfig({
     },
   },
   plugins: [
+    cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({ srcDirectory: "scr" }),
-    nitro(),
     react(),
   ],
 });
