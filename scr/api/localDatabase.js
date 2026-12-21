@@ -1,3 +1,5 @@
+import { d1OperationFn } from "@/api/d1.server";
+
 const STORAGE_PREFIX = "bancada_vendas_v1:";
 const MIGRATION_KEY = "bancada_d1_migrated_v1";
 const ENTITY_NAMES = ["Product", "StockItem", "StockMovement", "Table", "Order", "Customer", "CashSession", "User"];
@@ -6,39 +8,17 @@ function makeId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
   return `reg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
-function apiUrl(collection, id = "") {
-  return `/v1/collections/${encodeURIComponent(collection)}${id ? `/${encodeURIComponent(id)}` : ""}`;
-}
-async function api(path, options = {}) {
-  const response = await fetch(path, {
-    credentials: "same-origin",
-    headers: { "content-type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = new Error(body?.error || body?.message || "Falha ao acessar os dados no Cloudflare D1.");
-    error.status = response.status;
-    throw error;
-  }
-  return body;
+async function operate(operation, collection, payload = {}) {
+  return d1OperationFn({ data: { operation, collection, ...payload } });
 }
 function dispatchChanged(collection) {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("bancada:data-changed", { detail: { collection } }));
   }
 }
-function queryString(options = {}, criteria) {
-  const params = new URLSearchParams();
-  if (options.sort || options.order) params.set("sort", options.sort || options.order);
-  if (Number(options.limit) > 0) params.set("limit", String(Number(options.limit)));
-  if (criteria && Object.keys(criteria).length) params.set("filter", JSON.stringify(criteria));
-  const query = params.toString();
-  return query ? `?${query}` : "";
-}
 
-// Migra registros que ainda existam no localStorage para o D1 sem apagar os dados locais.
-// A migração é idempotente: o Worker grava por (coleção, ID) com UPSERT.
+// Migra registros legados do localStorage para o D1 sem apagar a cópia local.
+// A operação usa UPSERT por ID, então pode ser repetida sem duplicar registros.
 let migrationPromise;
 async function migrateLocalDataToD1() {
   if (typeof window === "undefined" || window.localStorage.getItem(MIGRATION_KEY) === "true") return;
@@ -51,10 +31,10 @@ async function migrateLocalDataToD1() {
     try { records = JSON.parse(window.localStorage.getItem(key) || "null"); } catch { continue; }
     if (!Array.isArray(records) || !records.length) continue;
     for (let offset = 0; offset < records.length; offset += 80) {
-      await api(apiUrl(collection), {
-        method: "POST",
-        body: JSON.stringify(records.slice(offset, offset + 80).filter((item) => item && typeof item === "object").map((item) => ({ ...item, id: String(item.id || makeId()) }))),
-      });
+      const chunk = records.slice(offset, offset + 80)
+        .filter((item) => item && typeof item === "object")
+        .map((item) => ({ ...item, id: String(item.id || makeId()) }));
+      if (chunk.length) await operate("createMany", collection, { records: chunk });
     }
   }
   window.localStorage.setItem(MIGRATION_KEY, "true");
@@ -73,8 +53,8 @@ let initialStockPromise;
 async function ensureInitialStock() {
   if (!initialStockPromise) {
     initialStockPromise = (async () => {
-      const existing = await api(`${apiUrl("StockItem")}?limit=5000`);
-      const names = new Set((existing.records || []).map((item) => String(item.name || "").trim().toLocaleLowerCase("pt-BR")));
+      const result = await operate("list", "StockItem", { options: { limit: 5000 } });
+      const names = new Set((result.records || []).map((item) => String(item.name || "").trim().toLocaleLowerCase("pt-BR")));
       const initial = [
         ["Polpa de manga", 7], ["Polpa de acerola", 7],
         ["Polpa de graviola", 7.5], ["Polpa de cajá", 7],
@@ -84,7 +64,7 @@ async function ensureInitialStock() {
         name, category: "Bebidas", unit: "pct", quantity: 0, min_quantity: 0, unit_cost, supplier: "",
       }));
       if (creates.length) {
-        await api(apiUrl("StockItem"), { method: "POST", body: JSON.stringify(creates) });
+        await operate("createMany", "StockItem", { records: creates });
         dispatchChanged("StockItem");
       }
     })().catch((error) => {
@@ -98,33 +78,29 @@ async function ready(collection) {
   await ensureMigration();
   if (collection === "StockItem") await ensureInitialStock();
 }
+
 function createEntity(collection) {
   return {
     async list(options = {}) {
       await ready(collection);
-      const result = await api(`${apiUrl(collection)}${queryString(options)}`);
+      const result = await operate("list", collection, { options });
       return result.records || [];
     },
     async filter(criteria = {}, options = {}) {
       await ready(collection);
-      const result = await api(`${apiUrl(collection)}${queryString(options, criteria)}`);
+      const result = await operate("filter", collection, { criteria, options });
       return result.records || [];
     },
     async get(id) {
       await ready(collection);
-      try {
-        const result = await api(apiUrl(collection, id));
-        return result.record || null;
-      } catch (error) {
-        if (error.status === 404) return null;
-        throw error;
-      }
+      const result = await operate("get", collection, { id: String(id) });
+      return result.record || null;
     },
     async create(data = {}) {
       await ready(collection);
       const now = new Date().toISOString();
       const record = { ...data, id: String(data.id || makeId()), created_at: data.created_at || now, updated_at: now };
-      const result = await api(apiUrl(collection), { method: "POST", body: JSON.stringify(record) });
+      const result = await operate("create", collection, { record });
       dispatchChanged(collection);
       return result.records?.[0] || record;
     },
@@ -134,7 +110,7 @@ function createEntity(collection) {
       const now = new Date().toISOString();
       const created = items.map((data = {}) => ({ ...data, id: String(data.id || makeId()), created_at: data.created_at || now, updated_at: now }));
       for (let offset = 0; offset < created.length; offset += 80) {
-        await api(apiUrl(collection), { method: "POST", body: JSON.stringify(created.slice(offset, offset + 80)) });
+        await operate("createMany", collection, { records: created.slice(offset, offset + 80) });
       }
       dispatchChanged(collection);
       return created;
@@ -147,12 +123,11 @@ function createEntity(collection) {
       const normalizedCreates = creates.map((data = {}) => ({ ...data, id: String(data.id || makeId()), created_at: data.created_at || now, updated_at: now }));
       const updated = [];
       for (let offset = 0; offset < Math.max(updates.length, normalizedCreates.length); offset += 80) {
-        const updateChunk = updates.slice(offset, offset + 80);
-        const createChunk = normalizedCreates.slice(offset, offset + 80);
-        await api(`${apiUrl(collection)}/batch`, {
-          method: "POST",
-          body: JSON.stringify({ updates: updateChunk, creates: createChunk }),
+        const result = await operate("applyBatch", collection, {
+          updates: updates.slice(offset, offset + 80),
+          creates: normalizedCreates.slice(offset, offset + 80),
         });
+        updated.push(...(result.updated || []));
       }
       dispatchChanged(collection);
       return { updated, created: normalizedCreates };
@@ -163,23 +138,24 @@ function createEntity(collection) {
     },
     async update(id, changes = {}) {
       await ready(collection);
-      const result = await api(apiUrl(collection, id), { method: "PUT", body: JSON.stringify(changes) });
+      const result = await operate("update", collection, { id: String(id), changes });
       dispatchChanged(collection);
       return result.record;
     },
     async delete(id) {
       await ready(collection);
-      const result = await api(apiUrl(collection, id), { method: "DELETE" });
+      const result = await operate("delete", collection, { id: String(id) });
       if (result.success) dispatchChanged(collection);
       return result;
     },
     async count(criteria = {}) {
       await ready(collection);
-      const result = await api(`${apiUrl(collection)}${queryString({}, criteria)}`);
-      return (result.records || []).length;
+      const result = await operate("count", collection, { criteria });
+      return result.count || 0;
     },
   };
 }
+
 const entities = Object.fromEntries(ENTITY_NAMES.map((name) => [name, createEntity(name)]));
 
 async function uploadFile(input) {
@@ -194,8 +170,5 @@ async function uploadFile(input) {
   return { file_url: dataUrl, name: file.name || "arquivo", size: file.size || 0, type: file.type || "" };
 }
 
-export const db = {
-  entities,
-  integrations: { Core: { UploadFile: uploadFile } },
-};
+export const db = { entities, integrations: { Core: { UploadFile: uploadFile } } };
 export default db;
