@@ -2,12 +2,39 @@ import { createServerFn } from "@tanstack/react-start";
 
 const BLOB_PATH = "bancada-vendas/database.json";
 
+function getBlobCredentials() {
+  const oidcToken = process.env.VERCEL_OIDC_TOKEN;
+  const storeId = process.env.BANCADA_STORE_ID || process.env.BLOB_STORE_ID;
+
+  if (!oidcToken || !storeId) {
+    throw new Error(
+      "A conexão OIDC do Vercel Blob não está disponível. Verifique VERCEL_OIDC_TOKEN e BANCADA_STORE_ID nas configurações do projeto."
+    );
+  }
+
+  return { oidcToken, storeId };
+}
+
 export const loadCloudDatabase = createServerFn({ method: "GET" }).handler(async () => {
   const { list, get } = await import("@vercel/blob");
-  const { blobs } = await list({ prefix: BLOB_PATH, limit: 1 });
+  const credentials = getBlobCredentials();
+  const { blobs } = await list({
+    prefix: BLOB_PATH,
+    limit: 1,
+    ...credentials,
+  });
+
   if (!blobs.length) return {};
-  const result = await get(blobs[0].url, { access: "private" });
-  if (!result || result.status !== 200) throw new Error("Não foi possível carregar os dados do Vercel Blob.");
+
+  const result = await get(blobs[0].url, {
+    access: "private",
+    ...credentials,
+  });
+
+  if (!result || result.status !== 200) {
+    throw new Error("Não foi possível carregar os dados do Vercel Blob.");
+  }
+
   const body = await new Response(result.stream).text();
   try {
     return JSON.parse(body);
@@ -22,12 +49,15 @@ export const saveCloudDatabase = createServerFn({ method: "POST" })
     if (!data || typeof data !== "object" || Array.isArray(data)) {
       throw new Error("Formato de dados inválido.");
     }
+
     const { put } = await import("@vercel/blob");
     const blob = await put(BLOB_PATH, JSON.stringify(data), {
       access: "private",
       addRandomSuffix: false,
       allowOverwrite: true,
       contentType: "application/json; charset=utf-8",
+      ...getBlobCredentials(),
     });
+
     return { success: true, url: blob.url, updatedAt: new Date().toISOString() };
   });
