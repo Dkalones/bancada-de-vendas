@@ -1,4 +1,4 @@
-name: Cloudflare build
+name: Cloudflare build and deploy
 
 on:
   pull_request:
@@ -7,8 +7,27 @@ on:
     branches: [main, cloudflare-d1-full-stack]
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+      - run: npm install
+      - run: npm run build
+      - name: Validate Worker bundle
+        run: npx wrangler deploy --dry-run
+      - name: Deploy to Cloudflare Workers
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "0b95795768efc205ddb6851016a67660"
+
+  pull-request-build:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
