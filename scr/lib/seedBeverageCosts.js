@@ -53,8 +53,13 @@ export async function seedBeverageCosts() {
 
     if (matches.length) {
       for (const product of matches) {
-        if (Number(product.cost) !== beverage.cost) {
-          updates.push({ id: product.id, changes: { cost: beverage.cost } });
+        const changes = {};
+        if (Number(product.cost) !== beverage.cost) changes.cost = beverage.cost;
+        // Reativa no PDV os produtos que já possuem preço de venda definido.
+        // Itens de custo sem preço de venda continuam inativos.
+        if (product.active !== true && Number(product.price) > 0) changes.active = true;
+        if (Object.keys(changes).length) {
+          updates.push({ id: product.id, changes });
         }
       }
       continue;
@@ -85,11 +90,12 @@ export async function seedBeverageCosts() {
 
     if (matches.length) {
       for (const product of matches) {
-        if (Number(product.cost) !== pulp.cost) {
-          updates.push({ id: product.id, changes: {
-            cost: pulp.cost,
-            description: "Custo por pacote/sachê. Rendimento: 1 sachê por copo ou 2 sachês por jarra de 750 ml.",
-          } });
+        const changes = {};
+        if (Number(product.cost) !== pulp.cost) changes.cost = pulp.cost;
+        changes.description = "Custo por pacote/sachê. Rendimento: 1 sachê por copo ou 2 sachês por jarra de 750 ml.";
+        // Polpas são insumos, não produtos vendidos diretamente no PDV.
+        if (Object.keys(changes).length) {
+          updates.push({ id: product.id, changes });
         }
       }
       continue;
