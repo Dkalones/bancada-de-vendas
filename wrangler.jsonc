@@ -13,5 +13,9 @@
       "database_id": "b39d54c5-7f82-479c-91e7-924e53e0538f",
       "migrations_dir": "cloudflare/d1/migrations"
     }
-  ]
+  ],
+  "vars": {
+    "BANCADA_LOGIN_USER": "admin",
+    "BANCADA_LOGIN_NAME": "Administrador"
+  }
 }
