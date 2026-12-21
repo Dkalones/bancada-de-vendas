@@ -118,7 +118,10 @@ export async function seedBeverageCosts() {
     known.add(normalize(pulp.name));
   }
 
-  const updated = await db.entities.Product.updateMany(updates);
-  const created = await db.entities.Product.createMany(toCreate);
+  // Custos e inclusões são persistidos juntos; price (venda) permanece intacto.
+  const { updated, created } = await db.entities.Product.applyBatch({
+    updates,
+    creates: toCreate,
+  });
   return { updated: updated.length, created: created.length, total: BEVERAGES.length + PULPS.length };
 }
