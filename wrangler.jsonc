@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bancada-de-vendas",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-12-21",
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bancada",
+      "database_id": "b39d54c5-7f82-479c-91e7-924e53e0538f",
+      "migrations_dir": "cloudflare/d1/migrations"
+    }
+  ]
+}

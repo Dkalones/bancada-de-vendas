@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { env } from "cloudflare:workers";
 import { authMiddleware } from "@/api/auth";
 
 const COLLECTIONS = new Set(["Product", "StockItem", "StockMovement", "Table", "Order", "Customer", "CashSession", "User"]);
@@ -56,6 +55,7 @@ export const d1OperationFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input) => input)
   .handler(async ({ data }) => {
+    const { env } = await import("cloudflare:workers");
     const { operation, collection } = data || {};
     validateCollection(collection);
     const now = new Date().toISOString();
