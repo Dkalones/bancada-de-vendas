@@ -1,11 +1,33 @@
 import { queryOptions } from "@tanstack/react-query";
 import { db } from "@/api/localDatabase";
+import { seedOBeccoMenu } from "@/lib/seedOBeccoMenu";
+import { seedBeverageCosts } from "@/lib/seedBeverageCosts";
 
 export const asArray = (res) => (Array.isArray(res) ? res : (res?.items ?? []));
 
+// O catálogo precisa estar gravado antes de qualquer tela ler os produtos.
+// A sincronização fica compartilhada entre PDV e Produtos e só libera a consulta
+// depois que os dois cadastros terminarem.
+let catalogSyncPromise;
+async function ensureCatalogSynced() {
+  if (!catalogSyncPromise) {
+    catalogSyncPromise = (async () => {
+      await seedBeverageCosts();
+      await seedOBeccoMenu();
+    })().catch((error) => {
+      catalogSyncPromise = undefined;
+      throw error;
+    });
+  }
+  return catalogSyncPromise;
+}
+
 export const productsQuery = queryOptions({
   queryKey: ["products"],
-  queryFn: async () => asArray(await db.entities.Product.list({ sort: "name", limit: 500 })),
+  queryFn: async () => {
+    await ensureCatalogSynced();
+    return asArray(await db.entities.Product.list({ sort: "name", limit: 5000 }));
+  },
 });
 
 export const stockQuery = queryOptions({
