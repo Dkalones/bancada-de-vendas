@@ -107,7 +107,7 @@ async function migrateLocalDataToCloud() {
         }
         merged[collection] = [...byId.values()];
       }
-      await saveCloudDatabase(merged);
+      await saveCloudDatabase({ data: merged });
     }
     // Só marca como migrado depois de concluir a gravação com sucesso.
     window.localStorage.setItem(MIGRATION_KEY, "true");
@@ -168,7 +168,7 @@ async function ensureInitialCatalog() {
     changed = true;
   }
 
-  if (changed) await saveCloudDatabase({ ...database, Product: products, StockItem: stockItems });
+  if (changed) await saveCloudDatabase({ data: { ...database, Product: products, StockItem: stockItems } });
 }
 
 async function ensureMigration() {
@@ -193,7 +193,7 @@ async function readCollection(name) {
 async function writeCollection(name, records) {
   await ensureMigration();
   const database = await loadCloudDatabase();
-  await saveCloudDatabase({ ...database, [name]: records });
+  await saveCloudDatabase({ data: { ...database, [name]: records } });
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("bancada:data-changed", { detail: { collection: name } }));
   }
