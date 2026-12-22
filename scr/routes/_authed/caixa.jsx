@@ -64,14 +64,14 @@ function CaixaPage() {
     const otherSales = sessionOrders
       .filter((order) => order.payment_method !== "dinheiro")
       .reduce((sum, order) => sum + (Number(order.total) || 0), 0);
-    const expected = round2((cash?.opening_amount || 0) + cashSales + suprimentos - sangrias);
+    const byMethod = sessionOrders.reduce((acc, order) => {\n      const method = order.payment_method || "outro";\n      const amount = method === "dinheiro" ? Math.max(0, (Number(order.paid_amount) || 0) - (Number(order.change_amount) || 0)) : (Number(order.total) || 0);\n      acc[method] = (acc[method] || 0) + amount;\n      return acc;\n    }, {});\n    const expected = round2((cash?.opening_amount || 0) + cashSales + suprimentos - sangrias);
     return {
       suprimentos,
       sangrias,
       cashSales: round2(cashSales),
       otherSales: round2(otherSales),
       expected,
-      total: round2(cashSales + otherSales),
+      total: round2(cashSales + otherSales),\n      byMethod,
     };
   }, [cash, sessionOrders]);
 
@@ -218,6 +218,27 @@ function CaixaPage() {
         <StatCard label="Vendido na sessão" value={brl(totals.total)} hint={`${sessionOrders.length} comandas`} icon={ArrowUpRight} tone="blue" />
         <StatCard label="Sangrias" value={brl(totals.sangrias)} hint={`suprimentos ${brl(totals.suprimentos)}`} icon={ArrowDownRight} tone="amber" />
       </div>
+
+      <section className="mt-7">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-[15px] font-semibold tracking-tight">Resumo por forma de pagamento</h2>
+          <span className="text-[11px] text-muted-foreground">Vendas desta sessão</span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          {[
+            ["Dinheiro", totals.byMethod.dinheiro || 0],
+            ["Pix", totals.byMethod.pix || 0],
+            ["Crédito", totals.byMethod.credito || 0],
+            ["Débito", totals.byMethod.debito || 0],
+            ["Outros", totals.byMethod.outro || 0],
+          ].map(([label, value]) => (
+            <div key={label} className="surface p-4">
+              <p className="text-[11px] text-muted-foreground">{label}</p>
+              <p className="num mt-2 text-[17px] font-semibold text-foreground">{brl(value)}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <section>
