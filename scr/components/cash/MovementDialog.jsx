@@ -10,23 +10,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export default function MovementDialog({ open, onOpenChange, onConfirm }) {
-  const [type, setType] = useState("sangria");
+export default function MovementDialog({ open, onOpenChange, onConfirm, initialType = "sangria" }) {
+  const [type, setType] = useState(initialType);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setType("sangria");
+    setType(initialType);
     setAmount("");
     setNote("");
-  }, [open]);
+  }, [open, initialType]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="font-display text-[17px]">Movimentar caixa</DialogTitle>
+          <DialogTitle className="font-display text-[17px]">{type === "sangria" ? "Registrar sangria" : "Registrar suprimento"}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3">
@@ -60,14 +60,14 @@ export default function MovementDialog({ open, onOpenChange, onConfirm }) {
               value={note}
               onChange={(event) => setNote(event.target.value)}
               className="h-10 rounded-xl"
-              placeholder="Opcional"
+              placeholder={type === "sangria" ? "Motivo da retirada" : "Motivo da entrada"}
             />
           </div>
         </div>
 
         <Button
           onClick={() => onConfirm({ type, amount: Number(amount) || 0, note })}
-          disabled={!Number(amount)}
+          disabled={!Number.isFinite(Number(amount)) || Number(amount) <= 0}
           className="h-10 rounded-xl bg-accent text-[13px] font-semibold text-accent-foreground hover:bg-accent/90"
         >
           Confirmar
