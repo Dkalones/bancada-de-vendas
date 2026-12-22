@@ -43,6 +43,7 @@ function CaixaPage() {
 
   const [opening, setOpening] = useState("");
   const [movementOpen, setMovementOpen] = useState(false);
+  const [movementType, setMovementType] = useState("sangria");
   const [closeOpen, setCloseOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -73,6 +74,8 @@ function CaixaPage() {
       total: round2(cashSales + otherSales),
     };
   }, [cash, sessionOrders]);
+
+  function startMovement(type) { setMovementType(type); setMovementOpen(true); }
 
   async function openSession() {
     setBusy(true);
@@ -184,7 +187,7 @@ function CaixaPage() {
           <>
             <Button
               variant="outline"
-              onClick={() => setMovementOpen(true)}
+              onClick={() => startMovement("sangria")}
               className="h-10 rounded-xl text-[12.5px] font-semibold"
             >
               <CircleMinus className="h-4 w-4" />
@@ -192,7 +195,7 @@ function CaixaPage() {
             </Button>
             <Button
               variant="outline"
-              onClick={() => setMovementOpen(true)}
+              onClick={() => startMovement("suprimento")}
               className="h-10 rounded-xl text-[12.5px] font-semibold"
             >
               <CirclePlus className="h-4 w-4" />
@@ -268,7 +271,7 @@ function CaixaPage() {
 
       <SessionsHistory sessions={sessions.filter((item) => item.status === "fechado")} />
 
-      <MovementDialog open={movementOpen} onOpenChange={setMovementOpen} onConfirm={addMovement} />
+      <MovementDialog open={movementOpen} onOpenChange={setMovementOpen} onConfirm={addMovement} initialType={movementType} />
       <CloseCashDialog
         open={closeOpen}
         onOpenChange={setCloseOpen}
