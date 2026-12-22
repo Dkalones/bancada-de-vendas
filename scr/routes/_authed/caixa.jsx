@@ -64,7 +64,13 @@ function CaixaPage() {
     const otherSales = sessionOrders
       .filter((order) => order.payment_method !== "dinheiro")
       .reduce((sum, order) => sum + (Number(order.total) || 0), 0);
-    const byMethod = sessionOrders.reduce((acc, order) => {\n      const method = order.payment_method || "outro";\n      const amount = method === "dinheiro" ? Math.max(0, (Number(order.paid_amount) || 0) - (Number(order.change_amount) || 0)) : (Number(order.total) || 0);\n      acc[method] = (acc[method] || 0) + amount;\n      return acc;\n    }, {});\n    const expected = round2((cash?.opening_amount || 0) + cashSales + suprimentos - sangrias);
+    const byMethod = sessionOrders.reduce((acc, order) => {
+      const method = order.payment_method || "outro";
+      const amount = method === "dinheiro" ? Math.max(0, (Number(order.paid_amount) || 0) - (Number(order.change_amount) || 0)) : (Number(order.total) || 0);
+      acc[method] = (acc[method] || 0) + amount;
+      return acc;
+    }, {});
+    const expected = round2((cash?.opening_amount || 0) + cashSales + suprimentos - sangrias);
     return {
       suprimentos,
       sangrias,
