@@ -77,7 +77,8 @@ function CaixaPage() {
       cashSales: round2(cashSales),
       otherSales: round2(otherSales),
       expected,
-      total: round2(cashSales + otherSales),\n      byMethod,
+      total: round2(cashSales + otherSales),
+      byMethod,
     };
   }, [cash, sessionOrders]);
 
